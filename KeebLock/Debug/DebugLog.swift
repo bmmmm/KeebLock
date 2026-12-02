@@ -89,7 +89,7 @@ enum DebugLog {
     /// separate FileHandles, both seek to the same end-of-file offset, and
     /// interleave their writes into corrupted log lines. async keeps the
     /// per-keystroke logging path off the disk write entirely.
-    private static let ioQueue = DispatchQueue(label: "de.example.KeebLock.debuglog", qos: .utility)
+    private static let ioQueue = DispatchQueue(label: "io.github.bmmmm.KeebLock.debuglog", qos: .utility)
 
     /// Kept open across appends instead of open/seek/close per line — all
     /// access is already serialized on `ioQueue`, so a shared handle is

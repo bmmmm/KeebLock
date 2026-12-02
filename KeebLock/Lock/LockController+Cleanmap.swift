@@ -45,7 +45,7 @@ extension LockController {
     /// Serial: ordering of saves matters (later snapshots must overwrite
     /// earlier ones, not race with them).
     @ObservationIgnored static let cleanmapSaveQueue = DispatchQueue(
-        label: "de.example.KeebLock.cleanmap-save",
+        label: "io.github.bmmmm.KeebLock.cleanmap-save",
         qos: .utility
     )
 

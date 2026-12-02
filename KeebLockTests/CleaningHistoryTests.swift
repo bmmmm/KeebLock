@@ -7,7 +7,7 @@ struct CleaningHistoryTests {
     /// Same throwaway-suite pattern as AppSettingsTests: unique name per
     /// invocation, persistent domain removed afterwards.
     private func withDefaults(_ body: (UserDefaults) -> Void) {
-        let suiteName = "de.example.KeebLock.tests.\(UUID().uuidString)"
+        let suiteName = "io.github.bmmmm.KeebLock.tests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
         body(defaults)
