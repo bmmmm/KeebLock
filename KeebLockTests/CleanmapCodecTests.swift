@@ -20,6 +20,10 @@ struct CleanmapCodecTests {
         #expect(decoded == [40: 8])
     }
 
+    @Test func decodeSumsKeysNamingTheSameKeycode() {
+        #expect(CleanmapCodec.decode(["1": 2, "01": 3]) == [1: 5])
+    }
+
     @Test func decodeEmptyDictYieldsEmpty() {
         #expect(CleanmapCodec.decode([:]).isEmpty)
     }

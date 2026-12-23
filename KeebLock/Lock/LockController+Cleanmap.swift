@@ -6,12 +6,13 @@ import AppKit
 /// spinning up the full `@MainActor` singleton.
 enum CleanmapCodec {
     /// Drops entries whose key isn't a valid `UInt16` — defensive against
-    /// hand-edited or corrupted prefs data.
+    /// hand-edited or corrupted prefs data. Distinct strings can name the same
+    /// keycode ("1" and "01"), so counts are summed instead of trapping.
     static func decode(_ dict: [String: Int]) -> [UInt16: Int] {
-        Dictionary(uniqueKeysWithValues: dict.compactMap { key, val -> (UInt16, Int)? in
+        Dictionary(dict.compactMap { key, val -> (UInt16, Int)? in
             guard let code = UInt16(key) else { return nil }
             return (code, val)
-        })
+        }, uniquingKeysWith: +)
     }
 
     static func encode(_ dict: [UInt16: Int]) -> [String: Int] {
