@@ -367,38 +367,11 @@ extension LockController {
         }
 
         if type == .flagsChanged {
-            // Modifier press/release. Both fire the same flagsChanged
-            // event for a given keycode, so dedupe via `pressedModifiers`:
-            // first event for a keycode = press → wipe; second = release
-            // → ignore. Non-modifier keycodes that arrive here (rare —
-            // some special keys also trigger flagsChanged) are skipped.
+            // Tracked even during warmup so the matching release is still
+            // recognised as a release — only the wipe is suppressed. Releases
+            // and the rare non-modifier keycodes that arrive here are ignored.
             let keycode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-            guard Self.modifierKeycodes.contains(keycode) else { return nil }
-            // Caps Lock (57) toggles: macOS emits ONE flagsChanged per
-            // physical press (the lock-state change), not a press/release
-            // pair. Routing it through the pairing logic below classified
-            // every second press as a "release" and dropped its wipe.
-            // Count each event as a press and keep it out of
-            // `pressedModifiers` so it can't desync the pairing set.
-            if keycode == 57 {
-                if !isInWarmup {
-                    recordWipingKeystroke(keycode: keycode, bucket: .control)
-                }
-                return nil
-            }
-            if pressedModifiers.contains(keycode) {
-                pressedModifiers.remove(keycode)
-                return nil
-            }
-            pressedModifiers.insert(keycode)
-            // Track the press in `pressedModifiers` even during warmup so the
-            // matching release is still recognised as a release — only the wipe
-            // recording is suppressed. Gating the whole branch on isInWarmup (as
-            // before) dropped warmup-era presses from the set, so the post-warmup
-            // release fell through to the insert+record path: a spurious wipe,
-            // and worse, it inverted press/release parity for that modifier for
-            // the rest of the session.
-            if !isInWarmup {
+            if modifiers.handle(keycode: keycode) == .press, !isInWarmup {
                 recordWipingKeystroke(keycode: keycode, bucket: .control)
             }
             return nil
@@ -414,20 +387,14 @@ extension LockController {
             // would open BEHIND our full-screen .screenSaver-level lock window —
             // invisible. So we handle the chord ourselves and unlock: that frees
             // the user reliably and tears down the occluding window (a second
-            // ⌘⌥Esc then reaches the system normally). Detect Escape (keycode 53)
-            // with both Command and Option held, checking BOTH our tracked
-            // modifier set (robust — flagsChanged populates it even in warmup)
-            // and the event's own flags. Not counted as a wipe.
+            // ⌘⌥Esc then reaches the system normally). Not counted as a wipe.
             let keycode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-            if keycode == 53 {
-                let cmdHeld = pressedModifiers.contains(54) || pressedModifiers.contains(55)
-                let optHeld = pressedModifiers.contains(58) || pressedModifiers.contains(61)
+            if modifiers.isEscapeHatch(keycode: keycode, flags: event.flags) {
+                let tracked = modifiers.commandHeld && modifiers.optionHeld
                 let flagsHaveBoth = event.flags.contains([.maskCommand, .maskAlternate])
-                if (cmdHeld && optHeld) || flagsHaveBoth {
-                    DebugLog.log("keyDown: ⌘⌥Esc escape hatch — unlocking (tracked=\(cmdHeld && optHeld) flags=\(flagsHaveBoth))")
-                    stopLock()
-                    return nil
-                }
+                DebugLog.log("keyDown: ⌘⌥Esc escape hatch — unlocking (tracked=\(tracked) flags=\(flagsHaveBoth))")
+                stopLock()
+                return nil
             }
             // Skip OS-generated key repeats (held-down key). Repeats are
             // already swallowed by the trailing `return nil`; we just

@@ -3,17 +3,6 @@ import AppKit
 extension LockController {
     // MARK: - Keycode classification
 
-    /// Modifier keycodes that fire as `flagsChanged` rather than
-    /// `keyDown`. Press AND release fire the same event type for a
-    /// given keycode, distinguished by tracking the held set in
-    /// `pressedModifiers`. Includes both left/right variants for
-    /// shift/cmd/opt/ctrl plus caps-lock and fn. Stays here because the
-    /// pairing/warmup routing around it is stateful; the pure lookup
-    /// tables live in `KeyClassifier`.
-    static let modifierKeycodes: Set<UInt16> = [
-        54, 55, 56, 57, 58, 59, 60, 61, 62, 63,
-    ]
-
     /// The bucket type is owned by `KeyClassifier`; this alias keeps the
     /// existing call sites (`recordWipingKeystroke`, the event-tap media/
     /// modifier paths) terse.

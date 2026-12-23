@@ -112,3 +112,24 @@ inside the 0.85 s window. Practical checks:
    button should just reset.
 
 **Pass:** no double-start, no crash; normal start still works.
+
+---
+
+## Modifier pairing and ⌘⌥Esc after the `ModifierTracker` extraction
+
+**What changed:** The press/release pairing of modifier keys and the ⌘⌥Esc
+check moved from the event tap into the value type `ModifierTracker`. Meant to
+be behaviour-identical; the rules are unit-tested, the live event stream is not.
+
+**Steps:**
+1. Start a lock, wait two seconds, and watch the control-key counter in the HUD.
+2. Press and release each modifier once: left/right Shift, Control, Option,
+   Command, and Fn.
+3. Press Caps Lock three times.
+4. Hold ⌘ and ⌥ and press Esc. Repeat in a second lock with the right-hand
+   ⌘ and ⌥.
+
+**Pass:** one wipe per modifier press and none on release, three wipes for
+Caps Lock, and ⌘⌥Esc unlocks both times.
+**Fail:** a wipe on release, every second Caps Lock press not counted, or
+⌘⌥Esc not unlocking.

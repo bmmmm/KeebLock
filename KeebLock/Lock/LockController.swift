@@ -144,10 +144,9 @@ final class LockController {
     @ObservationIgnored var displayLink: CADisplayLink?
     @ObservationIgnored var displayLinkBridge: DisplayLinkBridge?
     @ObservationIgnored var lastInputAt: Date?
-    /// Modifier keycodes currently held. flagsChanged fires once on
-    /// press and once on release for the same keycode; tracking the
-    /// set lets us count press only.
-    @ObservationIgnored var pressedModifiers: Set<UInt16> = []
+    /// Pairs flagsChanged events into press/release and holds the set of
+    /// modifiers currently down.
+    @ObservationIgnored var modifiers = ModifierTracker()
     @ObservationIgnored var lastScrollAt: Date?
     @ObservationIgnored var lastSwipeAt: Date?
     @ObservationIgnored var lastPinchAt: Date?
@@ -327,8 +326,9 @@ final class LockController {
         // — a phantom wipe plus inverted press/release parity for the rest of
         // the session. keyState is keycode-exact, so left/right are tracked
         // independently. Caps lock (57) is a toggle handled separately; exclude it.
-        pressedModifiers = Set(Self.modifierKeycodes.filter { keycode in
-            keycode != 57 && CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(keycode))
+        modifiers = ModifierTracker(held: ModifierTracker.keycodes.filter { keycode in
+            keycode != ModifierTracker.capsLock
+                && CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(keycode))
         })
         lastScrollAt = nil
         lastSwipeAt = nil
