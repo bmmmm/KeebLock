@@ -160,7 +160,7 @@ scripts/install.sh      # copies KeebLock.app into /Applications
 | `⌘,`             | Open Settings tab                         |
 | `⌘Q`             | Quit KeebLock                             |
 | **Codeword**     | …type it on a clean key to unlock         |
-| `⌘⌥Esc`          | Unlock without the codeword (always works) |
+| `⌘⌥Esc`          | Unlock without the codeword               |
 
 There is intentionally **no Stop Cleaning shortcut**: the only way out of
 an active session is the codeword (or the `⌘⌥Esc` escape hatch). A
