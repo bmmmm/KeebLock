@@ -240,11 +240,14 @@ final class LockController {
         // thread — the same thread play() runs on (the event tap dispatches to
         // CFRunLoopGetMain). A @Published change published from a background
         // context would otherwise race play()'s reads of that state.
+        // dropFirst: @Published replays its current value, applied just above.
         s.$soundVolume
+            .dropFirst()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.soundPlayer.setVolume($0) }
             .store(in: &bag)
         s.$soundFileBookmark
+            .dropFirst()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.soundPlayer.setCustomFile(bookmark: $0) }
             .store(in: &bag)
