@@ -566,20 +566,25 @@ def fetch_word(word: str, force: bool) -> dict | None:
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--force", action="store_true",
-                   help="Re-fetch every word from scratch — ignores prev manifest "
-                        "and overwrites all entries (with --only: just the named words). "
-                        "Use only when you need a clean rebuild.")
+                   help="Re-fetch every word (with --only: just the named words), "
+                        "overwriting its entry. An entry whose fetch fails is kept.")
     p.add_argument("--only", help="Comma-separated subset of words")
     args = p.parse_args()
 
+    valid_words = {w for ws in WORDS_BY_THEME.values() for w in ws}
     only_set: set[str] | None = None
-    if args.only:
+    if args.only is not None:
         only_set = {w.strip().lower() for w in args.only.split(",") if w.strip()}
+        if not only_set:
+            p.error("--only needs at least one word")
+        if unknown := sorted(only_set - valid_words):
+            p.error(f"--only: not in WORDS_BY_THEME: {', '.join(unknown)}")
 
     IMAGES_DIR.mkdir(parents=True, exist_ok=True)
 
     data: dict[str, dict] = {}
     unavailable: list[str] = []
+    failed: list[str] = []
 
     # The Did-You-Know corpus is agent-authored, not fetched. fetch_word()
     # only rebuilds Wikipedia-derived fields, so without this a --force run
@@ -590,13 +595,10 @@ def main() -> int:
         prev = json.loads(MANIFEST_PATH.read_text())
         prev_dyk = {w: e["did_you_know"] for w, e in prev.get("data", {}).items()
                     if e.get("did_you_know")}
-        # Default behaviour preserves the previous manifest so re-running the
-        # script never destroys hand-curated or already-attributed entries.
-        # `--force` opts out of that and rebuilds from scratch — unless `--only`
-        # limits the run, where the skipped words must keep their entries.
-        if not args.force or only_set is not None:
-            data.update(prev.get("data", {}))
-            unavailable = list(prev.get("unavailable", []))
+        # Always start from the previous manifest, `--force` included: a word
+        # that is skipped or fails to fetch must keep its entry.
+        data.update(prev.get("data", {}))
+        unavailable = list(prev.get("unavailable", []))
 
     for theme, words in WORDS_BY_THEME.items():
         print(f"\n=== {theme} ({len(words)} words) ===", flush=True)
@@ -627,12 +629,19 @@ def main() -> int:
                 time.sleep(0.2)
                 continue
 
+            # fetch_word() deletes the image when it gives up; a kept entry
+            # needs its old one back.
+            kept_image = (image_target.read_bytes()
+                          if existing is not None and image_target.exists() else None)
             try:
                 entry = fetch_word(word, force=args.force)
             except TransientFetchError as e:
                 # A network/API blip is not "no data". Keep any existing entry
                 # (and its agent-authored did_you_know) untouched rather than
                 # deleting it and marking the word unavailable.
+                failed.append(word)
+                if kept_image is not None:
+                    image_target.write_bytes(kept_image)
                 if existing is not None:
                     print(f"  [{word}] transient fetch error — keeping existing entry: {e}", flush=True)
                 else:
@@ -641,10 +650,13 @@ def main() -> int:
                 continue
 
             if entry is None:
-                if word not in unavailable:
+                if existing is not None:
+                    if kept_image is not None:
+                        image_target.write_bytes(kept_image)
+                    print(f"  [{word}] warning: no usable data any more — keeping existing entry",
+                          file=sys.stderr, flush=True)
+                elif word not in unavailable:
                     unavailable.append(word)
-                if word in data:
-                    del data[word]
             else:
                 entry["theme"] = theme
                 if prev_dyk.get(word):
@@ -656,7 +668,6 @@ def main() -> int:
 
     # Drop entries whose word no longer appears in WORDS_BY_THEME so the
     # manifest stays in sync after replacements (e.g. izalco → etna).
-    valid_words = {w for ws in WORDS_BY_THEME.values() for w in ws}
     obsolete_data = sorted(set(data) - valid_words)
     obsolete_unavail = sorted(set(unavailable) - valid_words)
     for w in obsolete_data:
@@ -680,6 +691,10 @@ def main() -> int:
     print(f"  Unavailable:  {len(unavailable)}: {', '.join(unavailable) or '—'}")
     print(f"  Manifest:     {MANIFEST_PATH.relative_to(REPO_ROOT)}")
     print(f"  Images:       {IMAGES_DIR.relative_to(REPO_ROOT)}/")
+    if failed:
+        print(f"error: {len(failed)} word(s) failed to fetch, re-run for: {','.join(failed)}",
+              file=sys.stderr)
+        return 1
     return 0
 
 

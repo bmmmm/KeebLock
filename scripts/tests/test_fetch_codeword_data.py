@@ -11,6 +11,7 @@ import json
 import sys
 
 import fetch_codeword_data as fcd
+import pytest
 
 
 # ---------- superscript / subscript transliteration ----------
@@ -288,32 +289,100 @@ def test_build_attribution_missing_extmetadata_degrades_gracefully():
 
 # ---------- main(): which entries survive a run ----------
 
-def _run_main(monkeypatch, tmp_path, *argv):
-    """Run main() offline against a two-word manifest and return the new data."""
+def _setup_main(monkeypatch, tmp_path, fetch_word):
+    """Point main() at a two-word manifest with images and a fake fetch_word."""
     manifest = tmp_path / "codeword_data.json"
     manifest.write_text(json.dumps({
         "data": {w: {"theme": "t", "summary": "old", "did_you_know": [f"{w} dyk"]}
                  for w in ("etna", "fuego")},
         "unavailable": [],
     }))
+    images = tmp_path / "images"
+    images.mkdir()
+    for w in ("etna", "fuego"):
+        (images / f"{w}.jpg").write_bytes(b"old image")
     monkeypatch.setattr(fcd, "REPO_ROOT", tmp_path)
     monkeypatch.setattr(fcd, "MANIFEST_PATH", manifest)
-    monkeypatch.setattr(fcd, "IMAGES_DIR", tmp_path / "images")
-    monkeypatch.setattr(fcd, "WORDS_BY_THEME", {"t": ["etna", "fuego"]})
-    monkeypatch.setattr(fcd, "fetch_word", lambda word, force: {"summary": "new"})
+    monkeypatch.setattr(fcd, "IMAGES_DIR", images)
+    monkeypatch.setattr(fcd, "WORDS_BY_THEME", {"t": ["etna", "fuego", "hekla"]})
+    monkeypatch.setattr(fcd, "fetch_word", fetch_word)
     monkeypatch.setattr(fcd.time, "sleep", lambda _: None)
+
+
+def _run_main(monkeypatch, tmp_path, *argv):
     monkeypatch.setattr(sys, "argv", ["fetch", *argv])
-    fcd.main()
-    return json.loads(manifest.read_text())["data"]
+    status = fcd.main()
+    return status, json.loads((tmp_path / "codeword_data.json").read_text())
+
+
+def _entry(word, summary="old"):
+    return {"theme": "t", "summary": summary, "did_you_know": [f"{word} dyk"]}
+
+
+def _fetch_ok(word, force):
+    return {"summary": "new"}
+
+
+def _fetch_giving_up_on(bad_word, outcome):
+    """Like the real fetch_word: the image is gone by the time it gives up."""
+    def fetch(word, force):
+        if word != bad_word:
+            return {"summary": "new"}
+        (fcd.IMAGES_DIR / f"{word}.jpg").unlink(missing_ok=True)
+        if outcome is None:
+            return None
+        raise outcome
+    return fetch
 
 
 def test_force_only_keeps_the_other_entries(monkeypatch, tmp_path):
-    data = _run_main(monkeypatch, tmp_path, "--force", "--only", "etna")
-    assert data["etna"]["summary"] == "new"
-    assert data["etna"]["did_you_know"] == ["etna dyk"]
-    assert data["fuego"] == {"theme": "t", "summary": "old", "did_you_know": ["fuego dyk"]}
+    _setup_main(monkeypatch, tmp_path, _fetch_ok)
+    status, manifest = _run_main(monkeypatch, tmp_path, "--force", "--only", "etna")
+    assert status == 0
+    assert manifest["data"] == {"etna": _entry("etna", "new"), "fuego": _entry("fuego")}
 
 
 def test_force_refetches_every_entry(monkeypatch, tmp_path):
-    data = _run_main(monkeypatch, tmp_path, "--force")
-    assert {w: e["summary"] for w, e in data.items()} == {"etna": "new", "fuego": "new"}
+    _setup_main(monkeypatch, tmp_path, _fetch_ok)
+    status, manifest = _run_main(monkeypatch, tmp_path, "--force")
+    assert status == 0
+    assert {w: e["summary"] for w, e in manifest["data"].items()} == {
+        "etna": "new", "fuego": "new", "hekla": "new"}
+
+
+def test_force_transient_error_keeps_entry_and_image_and_fails(monkeypatch, tmp_path, capsys):
+    _setup_main(monkeypatch, tmp_path,
+                _fetch_giving_up_on("fuego", fcd.TransientFetchError("timeout")))
+    status, manifest = _run_main(monkeypatch, tmp_path, "--force")
+    assert status == 1
+    assert manifest["data"]["fuego"] == _entry("fuego")
+    assert manifest["data"]["etna"]["summary"] == "new"
+    assert (tmp_path / "images" / "fuego.jpg").read_bytes() == b"old image"
+    assert "fuego" in capsys.readouterr().err
+
+
+def test_no_usable_data_keeps_existing_entry_and_image(monkeypatch, tmp_path, capsys):
+    _setup_main(monkeypatch, tmp_path, _fetch_giving_up_on("fuego", None))
+    status, manifest = _run_main(monkeypatch, tmp_path, "--force")
+    assert status == 0
+    assert manifest["data"]["fuego"] == _entry("fuego")
+    assert manifest["unavailable"] == []
+    assert (tmp_path / "images" / "fuego.jpg").read_bytes() == b"old image"
+    assert "[fuego] warning" in capsys.readouterr().err
+
+
+def test_no_usable_data_for_a_new_word_marks_it_unavailable(monkeypatch, tmp_path):
+    _setup_main(monkeypatch, tmp_path, _fetch_giving_up_on("hekla", None))
+    _, manifest = _run_main(monkeypatch, tmp_path, "--force")
+    assert "hekla" not in manifest["data"]
+    assert manifest["unavailable"] == ["hekla"]
+
+
+@pytest.mark.parametrize("only", ["", " , ", "etnaa", "etna,etnaa"])
+def test_only_rejects_empty_and_unknown_words(monkeypatch, tmp_path, only):
+    _setup_main(monkeypatch, tmp_path, _fetch_ok)
+    before = (tmp_path / "codeword_data.json").read_text()
+    with pytest.raises(SystemExit) as exc:
+        _run_main(monkeypatch, tmp_path, "--force", "--only", only)
+    assert exc.value.code == 2
+    assert (tmp_path / "codeword_data.json").read_text() == before

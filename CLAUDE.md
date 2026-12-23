@@ -100,7 +100,7 @@ scripts/                        # build / install / data-pipeline tooling
 
 1. **`scripts/fetch_codeword_data.py`** — Wikipedia summary/facts + Commons
    image + Commons license metadata for each codeword in `WORDS_BY_THEME`.
-   Default run is incremental; `--force` rebuilds from scratch; `--only foo`
+   Default run is incremental; `--force` re-fetches every word; `--only foo`
    targets a subset. Cleanup pass drops manifest entries no longer in
    `WORDS_BY_THEME`, so simply remove a word from the list and re-run.
 2. **`scripts/build_dyk.py`** — heuristic generator (6 snippets/codeword, ≤410
