@@ -50,8 +50,7 @@ codeword on a clean key (or when the optional auto-unlock timer expires).
   symmetrically restored on unlock. Resolved via `dlsym` so a future macOS
   symbol change degrades to the public flag instead of crashing.
 - **Five accent themes** — Day, Sleepy, Sakura, Coffee, Bath. Tints launcher,
-  HUD codeword progress, settings group headers, and ships matching app-icon
-  variants for each theme.
+  HUD codeword progress, and settings group headers.
 - **Five screen effects** — sparks, rain, matrix, bubbles, snow — drawn over
   the Metal pixel-wipe surface, intensity slider, optional sound.
 - **Auto-fitting launcher** — drag the window edge and the whole launcher
@@ -84,9 +83,10 @@ codeword on a clean key (or when the optional auto-unlock timer expires).
   <img src="icon-source/previews/AppIcon-Bath-512.png"   alt="Bath"   width="100" />
 </p>
 
-The Asset Catalog ships all five tinted variants; the active accent theme
-also recolours the SwiftUI surfaces (shortcut badges, codeword card, HUD
-codeword progress, settings group headers).
+The app ships the Day icon; the other four variants exist as sources in
+`icon-source/`. The active accent theme recolours the SwiftUI surfaces
+(shortcut badges, codeword card, HUD codeword progress, settings group
+headers), not the app icon.
 
 ## Requirements
 
@@ -160,10 +160,10 @@ scripts/install.sh      # copies KeebLock.app into /Applications
 | `⌘,`             | Open Settings tab                         |
 | `⌘Q`             | Quit KeebLock                             |
 | **Codeword**     | …type it on a clean key to unlock         |
-| `⌘⌥Esc`          | macOS force-quit (always-available exit)  |
+| `⌘⌥Esc`          | Unlock without the codeword (always works) |
 
 There is intentionally **no Stop Cleaning shortcut**: the only way out of
-an active session is the codeword (or the macOS force-quit panel). A
+an active session is the codeword (or the `⌘⌥Esc` escape hatch). A
 one-click stop would defeat the whole point of the app.
 
 While locked, the HUD shows codeword progress, per-session keystroke
@@ -263,11 +263,12 @@ What it does:
 1. Builds Release with the version pinned to `0.2.0`.
 2. Only after a green build: tags `v0.2.0` and pushes the tag to Forgejo
    (the GitHub mirror auto-syncs).
-3. Packages `KeebLock.app` into `KeebLock-0.2.0.zip` (`ditto` preserves
+3. Aborts if `CREDITS.md` (image attribution) is missing from the bundle.
+4. Packages `KeebLock.app` into `KeebLock-0.2.0.zip` (`ditto` preserves
    codesign + xattrs).
-4. Captures Team ID + CDHash from `codesign -dv` and embeds them in the
+5. Captures Team ID + CDHash from `codesign -dv` and embeds them in the
    release notes alongside the SHA-256 of the zip.
-5. Publishes the release on Forgejo via `tea`. Forgejo's push-mirror
+6. Publishes the release on Forgejo via `tea`. Forgejo's push-mirror
    propagates tag + asset to GitHub within minutes.
 
 Pass `--notes "..."` to override the default install / authenticity block.

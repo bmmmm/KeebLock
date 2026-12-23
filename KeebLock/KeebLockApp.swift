@@ -145,7 +145,7 @@ struct KeebLockApp: App {
                 .disabled(lockController.isLocked)
 
                 // Stop Cleaning intentionally absent: the only way out of
-                // a session is the codeword (or ⌘⌥Esc force-quit). Putting
+                // a session is the codeword (or the ⌘⌥Esc escape hatch). Putting
                 // a one-click stop in the menu defeats the discipline the
                 // app exists to enforce.
 

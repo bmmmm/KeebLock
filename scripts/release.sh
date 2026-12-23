@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cut a KeebLock release: tag, build Release, package .zip, publish on Forgejo.
+# Cut a KeebLock release: build Release, tag, package .zip, publish on Forgejo.
 #
 # Forgejo's push-mirror takes care of pushing the tag + asset to GitHub.
 # Requires `tea` (Gitea/Forgejo CLI) configured for the current repo's remote.
@@ -125,7 +125,7 @@ print_post_tag_recovery_hint() {
 }
 
 # --- License-compliance guard ------------------------------------------------
-# CREDITS.md carries the attribution required by the 63 share-alike codeword
+# CREDITS.md carries the attribution required by the share-alike codeword
 # images; it lands in the bundle only implicitly via Xcode's synchronized-
 # folder resource copy (it appears nowhere in pbxproj). A future membership
 # exception, rename, or ignore rule could silently drop it — fail the release

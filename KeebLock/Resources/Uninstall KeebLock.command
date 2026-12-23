@@ -3,7 +3,7 @@
 #
 # What gets removed:
 #   • KeebLock.app from /Applications
-#   • UserDefaults (settings, heatmap data)  [domain: bmako101.KeebLock]
+#   • UserDefaults (settings, cleanmap data)  [domain: bmako101.KeebLock]
 #   • ~/Library/Logs/KeebLock/
 #
 # What you need to do manually afterwards:
@@ -21,7 +21,7 @@ echo "===================="
 echo ""
 echo "This will permanently remove:"
 echo "  • $APP_PATH"
-echo "  • All settings and heatmap data"
+echo "  • All settings and cleanmap data"
 echo "  • Log files"
 echo ""
 read -rp "Continue? [y/N] " confirm

@@ -3,7 +3,7 @@ import Foundation
 
 /// Translates a hardware keycode → the glyph the user's CURRENT input source
 /// would print for that key. Wraps the Carbon `UCKeyTranslate` API so the
-/// heatmap can label each tile with what the user actually sees on their
+/// cleanmap can label each tile with what the user actually sees on their
 /// keycaps (Q on US-ANSI, but Y on QWERTZ German for keycode 6, etc.).
 ///
 /// Tested for German (com.apple.keylayout.German) and U.S. (com.apple.keylayout.US).

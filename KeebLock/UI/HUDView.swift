@@ -4,7 +4,7 @@ import SwiftUI
 struct HUDView: View {
     /// LockController is @Observable; SwiftUI tracks the specific properties
     /// the body reads automatically — no @ObservedObject wrapper needed,
-    /// and unrelated mutations (e.g. heatmap dictionary writes that no view
+    /// and unrelated mutations (e.g. cleanmap dictionary writes that no view
     /// in this hierarchy reads) no longer invalidate this view.
     var controller: LockController
     @ObservedObject var renderer: WipeRenderer

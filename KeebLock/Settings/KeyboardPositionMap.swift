@@ -11,7 +11,7 @@ struct KeyboardKey {
 }
 
 /// Compact ANSI-Mac keyboard layout used in two places:
-///   1. `HeatmapView` renders one tile per key, tinted by press count.
+///   1. `CleanmapView` renders one tile per key, tinted by press count.
 ///   2. `KeyboardPositionMap` derives a normalised on-screen position
 ///      from a keycode so the positional wipe mode can clear the cell
 ///      under the key the user just pressed.

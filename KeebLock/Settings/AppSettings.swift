@@ -16,7 +16,7 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(durationMinutes, forKey: Keys.duration) }
     }
 
-    /// Off by default. Force-quit (⌘⌥Esc) is always the safety net.
+    /// Off by default. Unlocking with ⌘⌥Esc is always the safety net.
     @Published var autoUnlockEnabled: Bool {
         didSet { defaults.set(autoUnlockEnabled, forKey: Keys.autoUnlock) }
     }

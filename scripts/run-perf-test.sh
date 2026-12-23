@@ -29,8 +29,8 @@
 #   - The app has a hard 30 s timeout regardless of harness state.
 #   - Mode A NEVER posts real CGEvents; cannot lock you out.
 #   - Mode B requires the lock window to be active; bails if it isn't.
-#   - mousekeymix posts mouseMoved events; the lock's session tap swallows
-#     them. If the tap drops, the synthetic cursor warps stop too.
+#   - mousekeymix posts mouseMoved events; the lock's session tap observes
+#     them but passes them through, so the real cursor moves during the run.
 
 set -euo pipefail
 

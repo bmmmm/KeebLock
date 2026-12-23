@@ -5,7 +5,7 @@ extension SettingsView {
         tintedSection("Codeword knowledge") {
             VStack(alignment: .leading, spacing: 4) {
                 Toggle("Show on launcher and lock screen", isOn: $settings.showCodewordKnowledge)
-                Text("Curated geology summary plus hand-picked facts per codeword. Hover the ghost icons on the launcher, or read the did-you-know snippets rotating in the lock screen.")
+                Text("Curated geology summary plus hand-picked facts per codeword. Shown as a card on the launcher; did-you-know snippets rotate on the lock screen.")
                     .font(fCaption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

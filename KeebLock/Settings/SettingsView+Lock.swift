@@ -158,7 +158,7 @@ extension SettingsView {
                 }
                 .pickerStyle(.segmented)
             }
-            Text("Off by default. Without this, the lock stays active until you type the codeword or click \"Unlock now\". Force-quit (⌘⌥Esc) is always the safety net.")
+            Text("Off by default. Without this, the lock stays active until you type the codeword or click \"Unlock now\". ⌘⌥Esc always unlocks as the safety net.")
                 .font(fCaption)
                 .foregroundStyle(.secondary)
         }

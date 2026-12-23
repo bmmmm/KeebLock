@@ -63,10 +63,13 @@ What it does:
 1. Sanity-check working tree (clean, on `main`).
 2. Run Release build with the version pinned.
 3. Only after a green build: tag `v0.2.0` and push the tag to Forgejo.
-4. Package `KeebLock.app` into `KeebLock-0.2.0.zip` (preserves codesign).
-5. `tea releases create` on Forgejo with the .zip as asset, default install
+4. License guard: abort if `CREDITS.md` is missing from the bundle.
+5. Package `KeebLock.app` into `KeebLock-0.2.0.zip` (preserves codesign).
+6. Read Team ID + CDHash via `codesign -dv` for the release notes; abort if
+   either is missing.
+7. `tea releases create` on Forgejo with the .zip as asset, default install
    notes (incl. `xattr` quarantine workaround for non-notarised binaries).
-6. Forgejo's push mirror syncs the tag + release to GitHub within minutes.
+8. Forgejo's push mirror syncs the tag + release to GitHub within minutes.
 
 Pass `--notes "..."` to override the default release notes.
 
@@ -80,6 +83,9 @@ KeebLock/                       # Swift sources
 │   ├── LockController.swift    # @Observable singleton; event tap lifecycle
 │   ├── CodewordMatcher.swift   # progress-tracker for the unlock keystroke stream
 │   └── Permissions.swift       # AX permission queries + System Settings deeplink
+├── Render/                     # WipeRenderer + Shaders.metal (pixel-wipe surface)
+├── Audio/                      # SoundPlayer (synth click, custom file, chime)
+├── Debug/                      # DebugLog, PerfMetrics, perf-test harness
 ├── UI/                         # HUD, lock window mgmt, sparks, cleanmap, toggles
 ├── Settings/                   # AppSettings (UserDefaults), Codewords, layout observer
 ├── Resources/
@@ -97,8 +103,8 @@ scripts/                        # build / install / data-pipeline tooling
    Default run is incremental; `--force` rebuilds from scratch; `--only foo`
    targets a subset. Cleanup pass drops manifest entries no longer in
    `WORDS_BY_THEME`, so simply remove a word from the list and re-run.
-2. **`scripts/build_dyk.py`** — heuristic generator (5 snippets/codeword, ≤280
-   chars) that sentence-extracts from `facts`. **The shipped corpus is NOT this
+2. **`scripts/build_dyk.py`** — heuristic generator (6 snippets/codeword, ≤410
+   chars, needs `--force` or `--keep`) that sentence-extracts from `facts`. **The shipped corpus is NOT this
    script's output** — it's agent-authored: 6 richer, grounded snippets/codeword
    (~360 chars), regenerated 2026-06 via a per-word Sonnet workflow. Re-running
    build_dyk.py overwrites that with thin fragments — it's only an offline/no-API
@@ -147,10 +153,9 @@ global hooks; entitlements file makes this explicit).
 
 ## Pitfalls
 
-- The HTML parser in `fetch_codeword_data.py` strips superscript tags, so
-  exponents like `6×10⁵` end up as `6×10` in `facts`. If a downstream LLM
-  fabricates plausible exponents, that's the source — fix the parser, then
-  regenerate.
+- `fetch_codeword_data.py` used to strip superscript tags (`6×10⁵` became
+  `6×10` in `facts`). The parser now transliterates them, but entries fetched
+  before that keep the truncated text until re-fetched.
 - `Resources/CodewordImages/` JPGs are resized in place by `sips`; running
   `fetch_codeword_data.py --force` will rewrite them all and produce a
   large-but-content-empty diff.
