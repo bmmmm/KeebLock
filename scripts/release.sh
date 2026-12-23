@@ -171,7 +171,8 @@ if ! CS_OUT="$(codesign -dv --verbose=4 "$APP" 2>&1)"; then
 fi
 TEAM_ID="$(printf '%s\n' "$CS_OUT" | awk -F= '/^TeamIdentifier=/ {print $2}')"
 CD_HASH="$(printf '%s\n' "$CS_OUT" | awk -F= '/^CDHash=/ {print $2}')"
-if [ -z "$TEAM_ID" ] || [ -z "$CD_HASH" ]; then
+# An ad-hoc signature yields the literal "not set" as its team.
+if [ -z "$TEAM_ID" ] || [ "$TEAM_ID" = "not set" ] || [ -z "$CD_HASH" ]; then
     echo "error: codesign did not yield TeamIdentifier and/or CDHash for $APP" >&2
     echo "       output was:" >&2
     printf '%s\n' "$CS_OUT" | sed 's/^/         /' >&2
