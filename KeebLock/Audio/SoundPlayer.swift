@@ -331,11 +331,12 @@ final class SoundPlayer {
             let p = try AVAudioPlayer(contentsOf: url)
             p.prepareToPlay()
             p.volume = nodeVolume
-            customPlayer = p
-            customScopedURL = url
             if p.play() {
+                customPlayer = p
+                customScopedURL = url
                 DebugLog.log("SoundPlayer: customPlayer recovered after re-resolve")
             } else {
+                url.stopAccessingSecurityScopedResource()
                 DebugLog.log("SoundPlayer: customPlayer recovered but play() failed — falling back to synth")
                 fallbackToSynth()
             }
