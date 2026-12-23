@@ -258,7 +258,11 @@ echo "==> Publishing release on Forgejo"
       --repo "$OWNER_REPO" \
       --login "$RELEASE_LOGIN" \
       --title "KeebLock $VERSION" \
-      --note "$NOTES" )
+      --note "$NOTES" ) || {
+    echo "error: tea failed to create release $TAG" >&2
+    print_post_tag_recovery_hint
+    exit 1
+}
 ( cd "$HOME" && tea releases assets create "$TAG" "$ZIP_ABS" \
       --repo "$OWNER_REPO" --login "$RELEASE_LOGIN" ) || {
     echo "error: release $TAG was created but the asset upload failed." >&2
