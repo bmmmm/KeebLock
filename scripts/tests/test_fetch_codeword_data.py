@@ -7,6 +7,9 @@ into the attribution helpers.
 
 from __future__ import annotations
 
+import json
+import sys
+
 import fetch_codeword_data as fcd
 
 
@@ -281,3 +284,36 @@ def test_build_attribution_missing_extmetadata_degrades_gracefully():
     assert attribution["author"] is None
     assert attribution["license_spdx"] is None
     assert attribution["attribution_required"] is None
+
+
+# ---------- main(): which entries survive a run ----------
+
+def _run_main(monkeypatch, tmp_path, *argv):
+    """Run main() offline against a two-word manifest and return the new data."""
+    manifest = tmp_path / "codeword_data.json"
+    manifest.write_text(json.dumps({
+        "data": {w: {"theme": "t", "summary": "old", "did_you_know": [f"{w} dyk"]}
+                 for w in ("etna", "fuego")},
+        "unavailable": [],
+    }))
+    monkeypatch.setattr(fcd, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(fcd, "MANIFEST_PATH", manifest)
+    monkeypatch.setattr(fcd, "IMAGES_DIR", tmp_path / "images")
+    monkeypatch.setattr(fcd, "WORDS_BY_THEME", {"t": ["etna", "fuego"]})
+    monkeypatch.setattr(fcd, "fetch_word", lambda word, force: {"summary": "new"})
+    monkeypatch.setattr(fcd.time, "sleep", lambda _: None)
+    monkeypatch.setattr(sys, "argv", ["fetch", *argv])
+    fcd.main()
+    return json.loads(manifest.read_text())["data"]
+
+
+def test_force_only_keeps_the_other_entries(monkeypatch, tmp_path):
+    data = _run_main(monkeypatch, tmp_path, "--force", "--only", "etna")
+    assert data["etna"]["summary"] == "new"
+    assert data["etna"]["did_you_know"] == ["etna dyk"]
+    assert data["fuego"] == {"theme": "t", "summary": "old", "did_you_know": ["fuego dyk"]}
+
+
+def test_force_refetches_every_entry(monkeypatch, tmp_path):
+    data = _run_main(monkeypatch, tmp_path, "--force")
+    assert {w: e["summary"] for w, e in data.items()} == {"etna": "new", "fuego": "new"}

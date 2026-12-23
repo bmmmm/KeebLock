@@ -567,7 +567,8 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--force", action="store_true",
                    help="Re-fetch every word from scratch — ignores prev manifest "
-                        "and overwrites all entries. Use only when you need a clean rebuild.")
+                        "and overwrites all entries (with --only: just the named words). "
+                        "Use only when you need a clean rebuild.")
     p.add_argument("--only", help="Comma-separated subset of words")
     args = p.parse_args()
 
@@ -591,8 +592,9 @@ def main() -> int:
                     if e.get("did_you_know")}
         # Default behaviour preserves the previous manifest so re-running the
         # script never destroys hand-curated or already-attributed entries.
-        # `--force` opts out of that and rebuilds from scratch.
-        if not args.force:
+        # `--force` opts out of that and rebuilds from scratch — unless `--only`
+        # limits the run, where the skipped words must keep their entries.
+        if not args.force or only_set is not None:
             data.update(prev.get("data", {}))
             unavailable = list(prev.get("unavailable", []))
 
