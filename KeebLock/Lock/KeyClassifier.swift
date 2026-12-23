@@ -72,7 +72,7 @@ enum KeyClassifier {
     static let unmappedMediaKeycode: UInt16 = .max
 
     /// Hard-coded US-ANSI keycode → ASCII character map. Used as a fallback
-    /// when the active keyboard layout produces non-ASCII characters
+    /// when the active keyboard layout produces no ASCII letter or digit
     /// (Greek, Cyrillic, Arabic, Hebrew, …) — without it those users would
     /// type the codeword by physical key position but feed the matcher
     /// non-Latin glyphs that never match. With this fallback the V key is
@@ -106,12 +106,15 @@ enum KeyClassifier {
         }
     }
 
-    /// Normalise a produced character for codeword matching. ASCII passes
-    /// through unchanged; a non-ASCII glyph (Greek/Cyrillic/etc.) falls back
-    /// to the US-layout character for its physical key position so the user
-    /// can still type the codeword by position, or stays unchanged if the
-    /// keycode has no US-layout entry.
-    static func normalizedForMatching(character: Character, keycode: UInt16) -> Character {
-        character.isASCII ? character : (usLayoutMap[keycode] ?? character)
+    /// The one character a keystroke feeds to the codeword matcher, or nil if
+    /// the key can't take part in a codeword. An ASCII letter or digit from the
+    /// active layout wins. Everything else falls back to the US-layout
+    /// character for the physical key — including keys that produce
+    /// punctuation (Greek Q = ";"), a combining mark (Thai vowels) or nothing,
+    /// and keys that produce several characters (Arabic B = "لا"), which must
+    /// still count as a single keystroke. `chars` must not be composed with a
+    /// preceding dead key.
+    static func matchCharacter(chars: String, keycode: UInt16) -> Character? {
+        chars.first { $0.isASCII && ($0.isLetter || $0.isNumber) } ?? usLayoutMap[keycode]
     }
 }

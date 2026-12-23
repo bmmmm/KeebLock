@@ -133,3 +133,24 @@ be behaviour-identical; the rules are unit-tested, the live event stream is not.
 Caps Lock, and ⌘⌥Esc unlocks both times.
 **Fail:** a wipe on release, every second Caps Lock press not counted, or
 ⌘⌥Esc not unlocking.
+
+---
+
+## Codeword on non-Latin keyboard layouts
+
+**What changed:** Every keystroke now feeds exactly one character to the
+codeword matcher: the layout's ASCII letter or digit, otherwise the US-ANSI
+letter at that key position. Before, keys producing punctuation, a combining
+mark or nothing were dropped (Greek `Q` = `;`), and keys producing two letters
+counted twice (Arabic `B` = `لا`), so some codewords could not be typed. The
+rule was checked against the installed layouts' key tables, not with a live tap.
+
+**Steps:**
+1. Add the Greek layout in System Settings → Keyboard → Input Sources and
+   switch to it. Set the codeword to `quartz`.
+2. Start a lock and type `quartz` by US key position.
+3. Repeat with Arabic (PC) and `basalt`, and with Vietnamese and `rainier`.
+4. Repeat with your normal layout and any codeword.
+
+**Pass:** the lock opens on the last letter each time.
+**Fail:** progress stalls at a letter. ⌘⌥Esc still unlocks.

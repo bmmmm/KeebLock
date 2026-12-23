@@ -283,9 +283,9 @@ final class LockController {
             return
         }
         // Defensive normalisation: the keystroke matcher is only ever fed ASCII
-        // letters and digits — processKeyDown filters on isLetter || isNumber AND
-        // remaps any non-ASCII input to its US-layout ASCII key, so a non-ASCII
-        // glyph never reaches the matcher. A codeword with spaces/punctuation, an
+        // letters and digits — KeyClassifier.matchCharacter maps everything else
+        // to the US-layout key at that position, so a non-ASCII glyph never
+        // reaches the matcher. A codeword with spaces/punctuation, an
         // accented letter, or an empty value could therefore never be matched,
         // trapping the user behind the lock with only ⌘⌥Esc as a way out. Strip
         // to the matchable ASCII-alphanumeric subset here; if nothing is left,

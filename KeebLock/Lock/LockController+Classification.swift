@@ -121,24 +121,15 @@ extension LockController {
         }
     }
 
-    func processKeyDown(chars: String, keycode: UInt16) {
+    func processKeyDown(chars: String, uncomposedChars: String, keycode: UInt16) {
         let bucket = KeyClassifier.classify(keycode: keycode, chars: chars)
 
         // Run codeword detection BEFORE the wipe so we can suppress the
         // click feedback when this stroke is the one that unlocks —
         // otherwise the click and the unlock chime fire ~0 ms apart and
         // the user hears a muddy doubled sound.
-        var willUnlock = false
-        for ch in chars where ch.isLetter || ch.isNumber {
-            // Non-Latin layouts (Greek/Cyrillic/etc.) produce isLetter chars
-            // that never match ASCII codewords. Fall back to the US-layout
-            // position so users can still type the codeword by key position.
-            let normalized = KeyClassifier.normalizedForMatching(character: ch, keycode: keycode)
-            if matcher.feed(normalized) {
-                willUnlock = true
-                break
-            }
-        }
+        let willUnlock = KeyClassifier.matchCharacter(chars: uncomposedChars, keycode: keycode)
+            .map { matcher.feed($0) } ?? false
 
         recordWipingKeystroke(keycode: keycode, bucket: bucket, suppressFeedback: willUnlock)
 

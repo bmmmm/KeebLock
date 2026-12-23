@@ -419,7 +419,11 @@ extension LockController {
                                                actualStringLength: &length,
                                                unicodeString: &unicode)
                 let chars = String(utf16CodeUnits: unicode, count: length)
-                processKeyDown(chars: chars, keycode: keycode)
+                // `chars` carries dead-key composition: on a layout whose letters
+                // are dead keys (Vietnamese) the next key's string is the
+                // previous letter or both. The matcher needs this key alone.
+                let uncomposedChars = NSEvent(cgEvent: event)?.charactersIgnoringModifiers ?? chars
+                processKeyDown(chars: chars, uncomposedChars: uncomposedChars, keycode: keycode)
             }
         }
         return nil

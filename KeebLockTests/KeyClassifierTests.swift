@@ -85,37 +85,45 @@ struct KeyClassifierTests {
         }
     }
 
-    // MARK: - usLayoutMap fallback (normalizedForMatching)
+    // MARK: - matchCharacter (codeword input)
 
-    @Test func asciiCharacterPassesThroughUnchanged() {
-        // ASCII always wins regardless of what usLayoutMap holds for the key.
-        #expect(KeyClassifier.normalizedForMatching(character: "q", keycode: 12) == "q")
-        #expect(KeyClassifier.normalizedForMatching(character: "7", keycode: 26) == "7")
-        // ASCII char on a keycode with no map entry: still unchanged.
-        #expect(KeyClassifier.normalizedForMatching(character: "z", keycode: 200) == "z")
+    @Test func asciiAlphanumericFromTheLayoutWins() {
+        // AZERTY: keycode 12 produces "a" where US-ANSI has "q".
+        #expect(KeyClassifier.matchCharacter(chars: "a", keycode: 12) == "a")
+        #expect(KeyClassifier.matchCharacter(chars: "7", keycode: 26) == "7")
+        // AZERTY digits need Shift; the numpad (89) isn't in the map at all.
+        #expect(KeyClassifier.matchCharacter(chars: "7", keycode: 89) == "7")
+        // No map entry needed when the layout already yields ASCII.
+        #expect(KeyClassifier.matchCharacter(chars: "z", keycode: 200) == "z")
     }
 
-    // Non-ASCII glyph on a mapped keycode falls back to the US-layout char for
-    // that physical position — every row of usLayoutMap is a vector here.
+    // Every row of usLayoutMap is a vector here: the keycode decides the
+    // result, not the incoming glyph.
     @Test func nonASCIIFallsBackToUSLayoutForEveryMappedKeycode() {
         for (keycode, expected) in KeyClassifier.usLayoutMap {
-            // "β" is non-ASCII, so the fallback path is exercised; the keycode
-            // decides the result, not the incoming glyph.
-            #expect(KeyClassifier.normalizedForMatching(character: "β", keycode: keycode) == expected)
+            #expect(KeyClassifier.matchCharacter(chars: "β", keycode: keycode) == expected)
         }
     }
 
-    // Non-ASCII glyph on an UNmapped keycode stays as-is (no US fallback).
-    @Test func nonASCIIOnUnmappedKeycodeStaysUnchanged() {
-        // 10 and 200 are gaps in usLayoutMap.
-        #expect(KeyClassifier.normalizedForMatching(character: "β", keycode: 10) == "β")
-        #expect(KeyClassifier.normalizedForMatching(character: "я", keycode: 200) == "я")
+    // Letter keys that produce punctuation, a combining mark or nothing on
+    // non-Latin layouts must fall back too, or codewords containing that
+    // letter can never be typed.
+    @Test func letterKeyWithoutLetterOutputFallsBackToUSLayout() {
+        #expect(KeyClassifier.matchCharacter(chars: ";", keycode: 12) == "q")        // Greek
+        #expect(KeyClassifier.matchCharacter(chars: "/", keycode: 12) == "q")        // Hebrew
+        #expect(KeyClassifier.matchCharacter(chars: "\u{0E31}", keycode: 0) == "a") // combining mark
+        #expect(KeyClassifier.matchCharacter(chars: "", keycode: 0) == "a")          // dead key
     }
 
-    // Spot-check the classic "type by physical position" case: a Greek layout
-    // where the V-position key emits "ω" must normalise to "v".
-    @Test func greekVKeyNormalizesToV() {
-        #expect(KeyClassifier.normalizedForMatching(character: "ω", keycode: 9) == "v")
+    // One key, two letters: feeding both would turn "b" into "bb".
+    @Test func multiCharacterKeyYieldsOneCharacter() {
+        #expect(KeyClassifier.matchCharacter(chars: "\u{0644}\u{0627}", keycode: 11) == "b") // Arabic lam-alef
+    }
+
+    @Test func keyOutsideTheUSMapWithoutASCIIOutputIsIgnored() {
+        #expect(KeyClassifier.matchCharacter(chars: "β", keycode: 10) == nil)
+        #expect(KeyClassifier.matchCharacter(chars: ",", keycode: 43) == nil)
+        #expect(KeyClassifier.matchCharacter(chars: " ", keycode: 49) == nil)
     }
 
     // MARK: - nxToFnKeycode (media keys)
