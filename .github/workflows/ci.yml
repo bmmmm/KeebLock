@@ -41,5 +41,8 @@ jobs:
       - name: Install dependencies
         run: uv sync
 
+      - name: Check codewords against the bundled manifest
+        run: python3 check_codewords.py
+
       - name: Run pytest
         run: uv run pytest
