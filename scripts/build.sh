@@ -97,17 +97,25 @@ if [ "$FILTER" = "1" ]; then
     # without saying anything about this project (the first only appears when
     # CoreSimulator is older than Xcode). It matches the exact messages, not the
     # tool names, so a real error from either tool still gets through.
-    filtered="$(grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)|TEST (SUCCEEDED|FAILED)|recorded an issue|(Test|Suite) .* failed after|Test run with [0-9]+ tests?|Test case .* failed" "$LOG" \
-        | grep -vE "sharedServiceContextForDeveloperDir:error:\] returned nil|warning: Metadata extraction skipped, no AppIntents\.framework" | tail -40)"
-    if [ -n "$filtered" ]; then
-        printf '%s\n' "$filtered"
-    fi
-    # Surface silent failures: if xcodebuild failed but produced no matching
-    # line (crash/launch/toolchain failure), dump the raw log tail so the
-    # diagnostic isn't lost when the log is removed below.
-    if [ "$status" -ne 0 ] && [ -z "$filtered" ]; then
-        echo "build.sh: xcodebuild failed with no error/warning line — raw log tail:" >&2
-        tail -40 "$LOG" >&2
+    filtered="$(grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)|TEST (SUCCEEDED|FAILED)|recorded an issue|(Test|Suite) .* failed after|Test run with [0-9]+ tests?|Test case .* failed|^Undefined symbols|, referenced from:|^duplicate symbol|^ld: " "$LOG" \
+        | grep -vE "sharedServiceContextForDeveloperDir:error:\] returned nil|warning: Metadata extraction skipped, no AppIntents\.framework")"
+    if [ "$status" -eq 0 ]; then
+        [ -n "$filtered" ] && printf '%s\n' "$filtered" | tail -40
+    else
+        # Cap only the warnings, and print them first: the one error: line
+        # must not get cut off behind them.
+        printf '%s\n' "$filtered" | awk '/warning:/ && !/error:/' | tail -40
+        others="$(printf '%s\n' "$filtered" | awk '!/warning:/ || /error:/')"
+        [ -n "$others" ] && printf '%s\n' "$others"
+        # These lines say that the build failed, not why (the "No locator
+        # class" one is Xcode plug-in noise). With nothing else to show — a
+        # crash, launch or toolchain failure — fall back to the raw log.
+        cause="$(printf '%s\n' "$others" | grep -vE '^\*\* |linker command failed|Test run with|No locator class for device extension')"
+        if [ -z "$cause" ]; then
+            echo "build.sh: xcodebuild failed without a recognised cause — raw log tail (full log: $LOG):" >&2
+            tail -40 "$LOG" >&2
+            exit "$status"
+        fi
     fi
 else
     cat "$LOG"
