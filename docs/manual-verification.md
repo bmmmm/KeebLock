@@ -55,6 +55,12 @@ app.
 **Fail (the regression this guards):** unlock drops you onto Desktop and the
 app is no longer fullscreen.
 
+**Stage count across the rebuild:** the session record keeps the highest stage
+reached before the display change. Repeat with the largest pixel size, type
+until the HUD shows stage 2 or higher, then change the arrangement and unlock
+right away. The newest cleaning-history entry must show one dot per stage, not a
+single dot.
+
 ---
 
 ## F24 — keyboard backdrop / wipe positioning (no-visual-change refactor)

@@ -136,6 +136,9 @@ final class LockWindowManager {
     /// we switch them back to where the user was — without this they'd
     /// be stranded on Desktop 1 of that display after unlock.
     private var movedDisplays: [(displayUUID: String, originalSpaceID: UInt64)] = []
+    /// Highest stage reached before the last rebuild — new renderers restart
+    /// at stage 1, but the session record wants the maximum.
+    private var stageBeforeRebuild = 1
 
     var windowCount: Int { windows.count }
 
@@ -155,6 +158,7 @@ final class LockWindowManager {
         stageThreshold: Double,
         rebuild: Bool = false
     ) {
+        stageBeforeRebuild = rebuild ? maxStage : 1
         hide(forRebuild: rebuild)
 
         savedPresentationOptions = NSApp.presentationOptions
@@ -366,9 +370,9 @@ final class LockWindowManager {
         }
     }
 
-    /// Highest stage reached across all screens.
+    /// Highest stage reached across all screens this session.
     var maxStage: Int {
-        renderers.map(\.stage).max() ?? 1
+        max(stageBeforeRebuild, renderers.map(\.stage).max() ?? 1)
     }
 
     /// Per-renderer mask state for the diagnostic log. Empty when no
