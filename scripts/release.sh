@@ -261,6 +261,11 @@ echo "==> Publishing release on Forgejo"
       --title "KeebLock $VERSION" \
       --note "$NOTES" ) || {
     echo "error: tea failed to create release $TAG" >&2
+    echo "       It may exist anyway (e.g. after a timeout). Check BEFORE deleting the tag:" >&2
+    echo "         https://$REMOTE_HOST/$OWNER_REPO/releases" >&2
+    echo "       If it is there, only $ZIP is missing — upload it:" >&2
+    echo "         (cd \"\$HOME\" && tea releases assets create \"$TAG\" \"$ZIP_ABS\" --repo \"$OWNER_REPO\" --login \"$RELEASE_LOGIN\")" >&2
+    echo "       If it is not, continue here:" >&2
     print_post_tag_recovery_hint
     exit 1
 }
