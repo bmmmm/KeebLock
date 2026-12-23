@@ -419,6 +419,7 @@ extension LockController {
                                                actualStringLength: &length,
                                                unicodeString: &unicode)
                 let chars = String(utf16CodeUnits: unicode, count: length)
+                PerfMetrics.shared.recordNSEventAlloc()
                 // `chars` carries dead-key composition: on a layout whose letters
                 // are dead keys (Vietnamese) the next key's string is the
                 // previous letter or both. The matcher needs this key alone.
