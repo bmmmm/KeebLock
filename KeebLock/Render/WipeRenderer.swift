@@ -12,6 +12,9 @@ final class WipeRenderer: NSObject, ObservableObject, MTKViewDelegate {
     let metalView: MTKView
 
     @Published private(set) var stage: Int = 1
+    /// `stage` without the main-queue hop: the key that completes a stage can
+    /// also be the one that unlocks, and the session is recorded right then.
+    private(set) var stageReached: Int = 1
     @Published private(set) var wipedFraction: Double = 0
 
     /// Last integer percent already pushed to `wipedFraction`. The HUD only
@@ -333,11 +336,12 @@ final class WipeRenderer: NSObject, ObservableObject, MTKViewDelegate {
         wipedCellCount = 0
         maskDirty = true
         stateLock.unlock()
+        stageReached += 1
         PerfMetrics.shared.recordMainHop()
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.metalView.needsDisplay = true
-            self.stage += 1
+            self.stage = self.stageReached
             self.wipedFraction = 0
             self.lastPublishedPercent = 0
         }

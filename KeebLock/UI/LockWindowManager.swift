@@ -377,7 +377,7 @@ final class LockWindowManager {
 
     /// Highest stage reached across all screens this session.
     var maxStage: Int {
-        max(stageBeforeRebuild, renderers.map(\.stage).max() ?? 1)
+        max(stageBeforeRebuild, renderers.map(\.stageReached).max() ?? 1)
     }
 
     /// Per-renderer mask state for the diagnostic log. Empty when no
