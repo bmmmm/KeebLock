@@ -222,7 +222,7 @@ geological phenomena, mountain ranges). Each entry carries:
 To regenerate the dataset (Wikipedia REST → bundle resource):
 
 ```sh
-scripts/fetch_codeword_data.py     # incremental; --force rebuilds
+scripts/fetch_codeword_data.py     # incremental; --force re-fetches every word
 scripts/build_dyk.py               # offline DYK fallback (or LLM externally)
 scripts/build_credits.py           # render CREDITS.md from attribution
 ```
