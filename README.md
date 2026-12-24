@@ -115,7 +115,8 @@ headers), not the app icon.
    Then right-click → **Open** → **Open** to confirm. Subsequent launches
    work normally.
 4. Grant Accessibility permission when KeebLock asks (System Settings →
-   Privacy & Security → Accessibility).
+   Privacy & Security → Accessibility; newer macOS versions call it
+   *System & App Protection Override*).
 
 #### Verify the build
 
@@ -147,7 +148,8 @@ scripts/install.sh      # copies KeebLock.app into /Applications
 1. Open **KeebLock** from `/Applications`.
 2. The launcher shows an orange *Accessibility permission required* banner.
    Click **Open System Settings**.
-3. In *Privacy & Security → Accessibility*, enable **KeebLock**.
+3. In *Privacy & Security → Accessibility* (newer macOS versions: *System &
+   App Protection Override*), enable **KeebLock**.
 4. Switch back to KeebLock — the banner clears within a second.
 5. Press the big button (or hit **Return**) to start the lock.
 
@@ -261,15 +263,14 @@ scripts/release.sh 0.2.0
 What it does:
 
 1. Builds Release with the version pinned to `0.2.0`.
-2. Only after a green build: tags `v0.2.0` and pushes the tag to Forgejo
-   (the GitHub mirror auto-syncs).
-3. Aborts if `CREDITS.md` (image attribution) is missing from the bundle.
-4. Packages `KeebLock.app` into `KeebLock-0.2.0.zip` (`ditto` preserves
+2. Aborts if `CREDITS.md` (image attribution) is missing from the bundle.
+3. Packages `KeebLock.app` into `KeebLock-0.2.0.zip` (`ditto` preserves
    codesign + xattrs).
-5. Captures Team ID + CDHash from `codesign -dv` and embeds them in the
+4. Captures Team ID + CDHash from `codesign -dv` and embeds them in the
    release notes alongside the SHA-256 of the zip.
-6. Publishes the release on Forgejo via `tea`. Forgejo's push-mirror
-   propagates tag + asset to GitHub within minutes.
+5. Only once all of that passed: tags `v0.2.0` and pushes the tag to Forgejo.
+6. Publishes the release on Forgejo via `tea`, then prints the commands that
+   publish the same tag, zip and notes on GitHub.
 
 Pass `--notes "..."` to override the default install / authenticity block.
 

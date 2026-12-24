@@ -62,14 +62,16 @@ scripts/release.sh 0.2.0
 What it does:
 1. Sanity-check working tree (clean, on `main`).
 2. Run Release build with the version pinned.
-3. Only after a green build: tag `v0.2.0` and push the tag to Forgejo.
-4. License guard: abort if `CREDITS.md` is missing from the bundle.
-5. Package `KeebLock.app` into `KeebLock-0.2.0.zip` (preserves codesign).
-6. Read Team ID + CDHash via `codesign -dv` for the release notes; abort if
+3. License guard: abort if `CREDITS.md` is missing from the bundle.
+4. Package `KeebLock.app` into `KeebLock-0.2.0.zip` (preserves codesign).
+5. Read Team ID + CDHash via `codesign -dv` for the release notes; abort if
    either is missing.
+6. Only once all of that passed: tag `v0.2.0` and push the tag to Forgejo.
 7. `tea releases create` on Forgejo with the .zip as asset, default install
    notes (incl. `xattr` quarantine workaround for non-notarised binaries).
-8. Forgejo's push mirror syncs the tag + release to GitHub within minutes.
+8. Print the `git push github` / `gh release create` commands for GitHub.
+   Nothing publishes there by itself, and the app and README link to
+   GitHub's latest release.
 
 Pass `--notes "..."` to override the default release notes.
 
@@ -148,8 +150,9 @@ global hooks; entitlements file makes this explicit).
   redistribution must include attribution. The credits file is the
   compliance artifact; keep it in sync with `image_attribution`.
 - Source-of-truth remote is Forgejo at `https://forgejo.example.com/your-org/KeebLock`
-  (HTTPS-with-token). A push-mirror auto-syncs to `github.com/bmmmm/KeebLock` — push to
-  Forgejo, GitHub follows. Don't push to GitHub directly.
+  (HTTPS-with-token). `github.com/bmmmm/KeebLock` is a second local remote (`github`),
+  not a server-side mirror. A daily job on the maintainer's Mac pushes `main` there, but
+  no releases. Push to Forgejo; don't push to GitHub directly unless the maintainer asks.
 
 ## Pitfalls
 
