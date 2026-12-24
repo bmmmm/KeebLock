@@ -189,7 +189,9 @@ tap itself, and it re-enabled the tap without looking at the permission.
 **What changed:** Secure Event Input hides key events from the event tap. The
 lock now also reads keys that arrive in KeebLock itself, so the codeword can
 still be typed. The handling is unit-tested; that macOS delivers the keys to
-KeebLock in this state is not.
+KeebLock in this state is not. macOS keeps ⌘⌥Esc to itself in this state and
+opens Force Quit behind the lock, so the lock now unlocks when that window
+appears.
 
 **Steps:**
 1. In Terminal, run the following. It ends by itself after two minutes:
@@ -203,9 +205,10 @@ KeebLock in this state is not.
    up behind the lock, click the lock screen and type the codeword.
 
 **Pass:** the wipe counter goes up by one per key in both cases and the
-codeword unlocks. Note what ⌘⌥Esc does in step 3; macOS may handle it itself.
-**Fail:** the counter stays at zero (in step 5: after the click), or every key
-counts twice.
+codeword unlocks. In step 3 the lock closes within about a second and the Force
+Quit window is visible; close it.
+**Fail:** the counter stays at zero (in step 5: after the click), every key
+counts twice, or the lock stays up in step 3.
 
 ---
 

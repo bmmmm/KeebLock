@@ -31,6 +31,31 @@ struct LockControllerTests {
         return try #require(NSEvent(cgEvent: event))
     }
 
+    // MARK: - ⌘⌥Esc under Secure Event Input
+
+    private func window(_ owner: String, _ level: Int) -> [String: Any] {
+        [kCGWindowOwnerName as String: owner, kCGWindowLayer as String: level]
+    }
+
+    @Test func onlyALoginwindowDialogBelowTheLockCounts() {
+        let isBehind = LockController.isSystemDialogBehindLock
+        #expect(isBehind([window("Finder", 0), window("loginwindow", 996)]))
+        #expect(!isBehind([window("Dock", 996)]))
+        #expect(!isBehind([window("loginwindow", 0)]))
+        #expect(!isBehind([window("loginwindow", 1000)]))
+        #expect(!isBehind([]))
+    }
+
+    @Test func onlyANewlyOpenedForceQuitWindowUnlocks() throws {
+        try withController { controller in
+            controller.forceQuitWasOpen = true
+            defer { controller.forceQuitWasOpen = false }
+            #expect(!controller.forceQuitJustOpened(isOpen: true))
+            #expect(!controller.forceQuitJustOpened(isOpen: false))
+            #expect(controller.forceQuitJustOpened(isOpen: true))
+        }
+    }
+
     // MARK: - keys that reach the app instead of the tap
 
     @Test func keysReachingTheAppCountWhileLocked() throws {

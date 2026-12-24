@@ -220,6 +220,7 @@ final class LockController {
     @ObservationIgnored var lockStartedAt: Date?
     /// Same moment on the monotonic clock, for `isInWarmup`.
     @ObservationIgnored var warmupStartedAt: TimeInterval?
+    @ObservationIgnored var forceQuitWasOpen = false
     /// Set synchronously at the top of `stopLock()` so a re-entry from a
     /// different code path (e.g. timer auto-unlock firing between codeword
     /// match and the deferred `isLocked = false`) doesn't run the teardown
@@ -375,6 +376,7 @@ final class LockController {
         }
         lockStartedAt = Date()
         warmupStartedAt = CACurrentMediaTime()
+        forceQuitWasOpen = Self.isSystemDialogBehindLock(in: Self.onScreenWindows())
         PerfMetrics.shared.sessionStart()
         soundPlayer.warmUp()
         installSpaceObserver()

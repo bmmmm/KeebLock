@@ -203,7 +203,9 @@ Two inherent macOS behaviours that KeebLock cannot fix at the app layer.
   During a lock that is KeebLock, which reads them there so the codeword
   still counts, but it cannot hold back system shortcuts. If another app
   comes to the front, the keys go there; clicking the lock screen makes
-  KeebLock take focus back.
+  KeebLock take focus back. macOS also keeps `⌘⌥Esc` to itself then and
+  opens its Force Quit window behind the lock; KeebLock notices that window
+  and unlocks within about a second.
 - **Tap-timeout leak.** If the app's main thread stalls long enough for
   the WindowServer watchdog to disable the event tap
   (`kCGEventTapDisabledByTimeout`), keystrokes during that brief window

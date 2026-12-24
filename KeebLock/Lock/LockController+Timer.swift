@@ -80,6 +80,7 @@ extension LockController {
         // rate (see startDisplayLink) — this 1 Hz timer is just for
         // pause-detection + countdown, decoupled from view refresh.
         checkEventTap()
+        checkForceQuitWindow()
         if let last = lastInputAt,
            CACurrentMediaTime() - last > pauseDetectThreshold {
             isPaused = true

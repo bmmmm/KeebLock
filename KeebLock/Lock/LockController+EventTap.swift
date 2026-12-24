@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 
 extension LockController {
     // MARK: - Event tap
@@ -130,6 +131,38 @@ extension LockController {
         guard let tap = eventTap else { return }
         if !AccessibilityPermission.isGranted || !CGEvent.tapIsEnabled(tap: tap) {
             reviveEventTap(reason: "health check")
+        }
+    }
+
+    /// Called every second while locked. Under Secure Event Input macOS keeps
+    /// ⌘⌥Esc to itself: the key reaches neither the tap nor KeebLock (measured,
+    /// also with a hot key and with .disableForceQuit). All that shows is the
+    /// Force Quit window it opens behind the lock, so unlock on that.
+    func checkForceQuitWindow() {
+        guard IsSecureEventInputEnabled(),
+              forceQuitJustOpened(isOpen: Self.isSystemDialogBehindLock(in: Self.onScreenWindows()))
+        else { return }
+        DebugLog.log("⌘⌥Esc went to macOS (Secure Event Input) — unlocking")
+        stopLock()
+    }
+
+    /// False for a window that was already open when the lock started.
+    func forceQuitJustOpened(isOpen: Bool) -> Bool {
+        defer { forceQuitWasOpen = isOpen }
+        return isOpen && !forceQuitWasOpen
+    }
+
+    static func onScreenWindows() -> [[String: Any]] {
+        CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+    }
+
+    /// loginwindow puts Force Quit at level 996, just below the lock windows.
+    /// Its lock screen is meant to sit above them and must not count.
+    static func isSystemDialogBehindLock(in windows: [[String: Any]]) -> Bool {
+        windows.contains { window in
+            guard window[kCGWindowOwnerName as String] as? String == "loginwindow",
+                  let level = window[kCGWindowLayer as String] as? Int else { return false }
+            return level > 0 && level < NSWindow.Level.screenSaver.rawValue
         }
     }
 
