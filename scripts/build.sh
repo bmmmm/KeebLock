@@ -88,6 +88,14 @@ xcodebuild \
     "$ACTION" >"$LOG" 2>&1
 status=$?
 
+# Last 40 lines of stdin, saying so when that hides some.
+cap() {
+    awk '{ l[NR] = $0 }
+         END { s = NR > 40 ? NR - 39 : 1
+               if (s > 1) print "build.sh: " s - 1 " earlier line(s) hidden, full log: " log_path
+               for (i = s; i <= NR; i++) print l[i] }' log_path="$LOG" -
+}
+
 if [ "$FILTER" = "1" ]; then
     # The test target is Swift Testing, not XCTest: its results arrive as
     # "Test run with N tests …" / "… recorded an issue at …" lines. XCTest's
@@ -100,11 +108,11 @@ if [ "$FILTER" = "1" ]; then
     filtered="$(grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)|TEST (SUCCEEDED|FAILED)|ANALYZE (SUCCEEDED|FAILED)|recorded an issue|(Test|Suite) .* failed after|Test run with [0-9]+ tests?|Test case .* failed|^Undefined symbols|, referenced from:|^duplicate symbol|^ld: " "$LOG" \
         | grep -vE "sharedServiceContextForDeveloperDir:error:\] returned nil|warning: Metadata extraction skipped, no AppIntents\.framework")"
     if [ "$status" -eq 0 ]; then
-        [ -n "$filtered" ] && printf '%s\n' "$filtered" | tail -40
+        [ -n "$filtered" ] && printf '%s\n' "$filtered" | cap
     else
         # Cap only the warnings, and print them first: the one error: line
         # must not get cut off behind them.
-        printf '%s\n' "$filtered" | awk '/warning:/ && !/error:/' | tail -40
+        printf '%s\n' "$filtered" | awk '/warning:/ && !/error:/' | cap
         others="$(printf '%s\n' "$filtered" | awk '!/warning:/ || /error:/')"
         [ -n "$others" ] && printf '%s\n' "$others"
         # These lines say that the build failed, not why (the "No locator
@@ -121,5 +129,6 @@ else
     cat "$LOG"
 fi
 
-rm -f "$LOG"
+# cap() may have pointed at the log.
+[ "$(printf '%s\n' "${filtered:-}" | wc -l)" -gt 40 ] || rm -f "$LOG"
 exit $status
