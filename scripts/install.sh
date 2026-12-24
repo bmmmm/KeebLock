@@ -29,14 +29,14 @@ done
 # executable: the bundle directory's own mtime doesn't change on a rebuild.
 # `build.sh test` leaves its test bundle inside the Debug app; that is not a
 # build to install, and the next plain build removes it again.
-TEST_BUILD_SKIPPED=0
+TEST_BUILD=""
 if [[ -z "$APP_SRC" ]]; then
     for candidate in \
         "$REPO_ROOT/build/DerivedData/Build/Products/Release/$APP_NAME" \
         "$REPO_ROOT/build/DerivedData/Build/Products/Debug/$APP_NAME"; do
         [[ -d "$candidate" ]] || continue
         if [[ -d "$candidate/Contents/PlugIns/KeebLockTests.xctest" ]]; then
-            TEST_BUILD_SKIPPED=1
+            TEST_BUILD="$candidate"
             continue
         fi
         if [[ -z "$APP_SRC" \
@@ -46,9 +46,15 @@ if [[ -z "$APP_SRC" ]]; then
     done
 fi
 
-if [[ "$TEST_BUILD_SKIPPED" -eq 1 ]]; then
+if [[ -n "$TEST_BUILD" ]]; then
     echo "note: ignoring the Debug build — it was last built by 'build.sh test'." >&2
     echo "      Run scripts/build.sh first if you want to install the current code." >&2
+    if [[ -n "$APP_SRC" \
+        && "$TEST_BUILD/Contents/MacOS/KeebLock" -nt "$APP_SRC/Contents/MacOS/KeebLock" ]]; then
+        echo "error: the only other build is older: $APP_SRC" >&2
+        echo "       To install that one anyway, pass its path." >&2
+        exit 1
+    fi
 fi
 
 if [[ -z "${APP_SRC:-}" || ! -d "$APP_SRC" ]]; then
@@ -87,14 +93,18 @@ if [[ -d "$DEST" ]]; then
         osascript -e 'tell application "KeebLock" to quit' 2>/dev/null || pkill -x KeebLock 2>/dev/null || true
         sleep 1
     fi
-    rm -rf "$DEST"
 fi
 
 echo "→ Copying to /Applications..."
 # `ditto` (not `cp -r`) preserves the bundle's extended attributes and
 # code-signature metadata faithfully — the same tool release.sh uses for
 # packaging. `cp -r` can drop xattrs and risks disturbing signing data.
-ditto "$APP_SRC" "$DEST"
+# Copied aside first, so a failed copy leaves the installed app in place.
+STAGING="$(mktemp -d "$(dirname "$DEST")/.KeebLock-install.XXXXXX")"
+trap 'rm -rf "$STAGING"' EXIT
+ditto "$APP_SRC" "$STAGING/$APP_NAME"
+rm -rf "$DEST"
+mv "$STAGING/$APP_NAME" "$DEST"
 echo "→ Done."
 echo ""
 echo "Next: open KeebLock and grant Accessibility permission when prompted."
