@@ -116,7 +116,10 @@ headers), not the app icon.
    work normally.
 4. Grant Accessibility permission when KeebLock asks (System Settings →
    Privacy & Security → Accessibility; newer macOS versions call it
-   *System & App Protection Override*).
+   *System & App Protection Override*). If macOS then asks which apps
+   KeebLock may control, pick the button that bypasses the system
+   protections, not the highlighted **Apps**: the lock has to catch keys
+   system-wide.
 
 #### Verify the build
 
