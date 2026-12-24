@@ -413,14 +413,21 @@ def _parse_bool(s: str) -> bool | None:
     return None
 
 
-def build_attribution(file_basename: str, info: dict) -> dict:
-    """Translate a commons_imageinfo() result into the JSON shape we store."""
+def build_attribution(file_basename: str, info: dict) -> dict | None:
+    """Translate a commons_imageinfo() result into the JSON shape we store.
+
+    None when Commons names no licence: such a block credits nothing.
+    """
     ii = info.get("imageinfo") or {}
     em = ii.get("extmetadata") or {}
 
     def emval(key: str) -> str:
         v = em.get(key)
         return v.get("value", "") if isinstance(v, dict) else ""
+
+    license_name = emval("LicenseShortName")
+    if not license_name:
+        return None
 
     artist_name, artist_url = _parse_html_artist(emval("Artist"))
     license_id = emval("License")  # e.g. "cc-by-sa-4.0"
@@ -436,7 +443,7 @@ def build_attribution(file_basename: str, info: dict) -> dict:
         "uploader":             ii.get("user") or None,
         "author":               artist_name or None,
         "author_url":           artist_url,
-        "license_name":         emval("LicenseShortName") or None,
+        "license_name":         license_name,
         "license_url":          emval("LicenseUrl") or None,
         "license_spdx":         license_id.upper() if license_id else None,
         "credit":               _strip_html(emval("Credit")) or None,
@@ -697,8 +704,11 @@ def main() -> int:
     # Swap in the finished file: an interrupted write must not truncate the
     # manifest, which also holds the hand-authored did_you_know texts.
     tmp_path = MANIFEST_PATH.with_name(MANIFEST_PATH.name + ".tmp")
-    tmp_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp_path, MANIFEST_PATH)
+    try:
+        tmp_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp_path, MANIFEST_PATH)
+    finally:
+        tmp_path.unlink(missing_ok=True)
 
     print(f"\n=== Done ===")
     print(f"  Available:    {len(data)}")

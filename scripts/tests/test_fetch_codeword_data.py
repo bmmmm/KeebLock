@@ -279,8 +279,15 @@ def test_build_attribution_shape():
     )
 
 
+def test_build_attribution_without_licence_is_none():
+    info = {"pageid": 1, "title": "File:X.jpg",
+            "imageinfo": {"user": "u", "extmetadata": {"Artist": {"value": "A"}}}}
+    assert fcd.build_attribution("X.jpg", info) is None
+
+
 def test_build_attribution_missing_extmetadata_degrades_gracefully():
-    info = {"pageid": 1, "title": "File:X.jpg", "imageinfo": {}}
+    info = {"pageid": 1, "title": "File:X.jpg",
+            "imageinfo": {"extmetadata": {"LicenseShortName": {"value": "CC0"}}}}
     attribution = fcd.build_attribution("X.jpg", info)
     assert attribution["author"] is None
     assert attribution["license_spdx"] is None
