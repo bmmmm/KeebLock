@@ -25,14 +25,16 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Resolve source — explicit arg wins, else search common Xcode output paths.
+# Resolve source — explicit arg wins, else the most recent build. Compared by
+# executable: the bundle directory's own mtime doesn't change on a rebuild.
 if [[ -z "$APP_SRC" ]]; then
     for candidate in \
         "$REPO_ROOT/build/DerivedData/Build/Products/Release/$APP_NAME" \
         "$REPO_ROOT/build/DerivedData/Build/Products/Debug/$APP_NAME"; do
-        if [[ -d "$candidate" ]]; then
+        [[ -d "$candidate" ]] || continue
+        if [[ -z "$APP_SRC" \
+            || "$candidate/Contents/MacOS/KeebLock" -nt "$APP_SRC/Contents/MacOS/KeebLock" ]]; then
             APP_SRC="$candidate"
-            break
         fi
     done
 fi
