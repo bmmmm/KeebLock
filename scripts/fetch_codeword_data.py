@@ -27,6 +27,7 @@ import argparse
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -570,6 +571,32 @@ def fetch_word(word: str, force: bool) -> dict | None:
 
 # ---------- Main ----------
 
+def save_manifest(data: dict[str, dict], unavailable: list[str]) -> None:
+    manifest = {
+        "version": 1,
+        "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "source": "https://en.wikipedia.org/api/rest_v1",
+        "data": dict(sorted(data.items())),
+        "unavailable": sorted(set(unavailable)),
+    }
+    # Swap in the finished file: an interrupted write must not truncate the
+    # manifest, which also holds the hand-authored did_you_know texts.
+    tmp_path = MANIFEST_PATH.with_name(MANIFEST_PATH.name + ".tmp")
+    try:
+        tmp_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp_path, MANIFEST_PATH)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+def undo_image(target: Path, kept: bytes | None) -> None:
+    """Put back the image that the saved manifest describes."""
+    if kept is not None:
+        target.write_bytes(kept)
+    else:  # half a download would pass for a finished one next time
+        target.unlink(missing_ok=True)
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--force", action="store_true",
@@ -663,6 +690,9 @@ def main() -> int:
                     print(f"  [{word}] transient fetch error — no existing entry to keep: {e}", flush=True)
                 time.sleep(0.2)
                 continue
+            except BaseException:  # Ctrl-C too
+                undo_image(image_target, kept_image)
+                raise
 
             if entry is None:
                 if existing is not None:
@@ -681,6 +711,13 @@ def main() -> int:
                     unlicensed.append(word)
                 if word in unavailable:
                     unavailable.remove(word)
+                # Per word: the new image is already in place, and an aborted
+                # run must not leave it next to the old image's licence.
+                try:
+                    save_manifest(data, unavailable)
+                except BaseException:
+                    undo_image(image_target, kept_image)
+                    raise
             time.sleep(0.2)  # be polite to Wikipedia
 
     # Drop entries whose word no longer appears in WORDS_BY_THEME so the
@@ -689,26 +726,13 @@ def main() -> int:
     obsolete_unavail = sorted(set(unavailable) - valid_words)
     for w in obsolete_data:
         del data[w]
-        (IMAGES_DIR / f"{w}.jpg").unlink(missing_ok=True)
     unavailable = [w for w in unavailable if w in valid_words]
     if obsolete_data or obsolete_unavail:
         print(f"\nDropped obsolete: data={obsolete_data}, unavailable={obsolete_unavail}")
 
-    manifest = {
-        "version": 1,
-        "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "source": "https://en.wikipedia.org/api/rest_v1",
-        "data": dict(sorted(data.items())),
-        "unavailable": sorted(set(unavailable)),
-    }
-    # Swap in the finished file: an interrupted write must not truncate the
-    # manifest, which also holds the hand-authored did_you_know texts.
-    tmp_path = MANIFEST_PATH.with_name(MANIFEST_PATH.name + ".tmp")
-    try:
-        tmp_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp_path, MANIFEST_PATH)
-    finally:
-        tmp_path.unlink(missing_ok=True)
+    save_manifest(data, unavailable)
+    for w in obsolete_data:
+        (IMAGES_DIR / f"{w}.jpg").unlink(missing_ok=True)
 
     print(f"\n=== Done ===")
     print(f"  Available:    {len(data)}")
@@ -725,4 +749,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # As exceptions, so that kill or a closed terminal still undoes the image.
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(sig) != signal.SIG_IGN:  # nohup
+            signal.signal(sig, lambda num, _: sys.exit(128 + num))
     sys.exit(main())

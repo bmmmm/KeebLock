@@ -434,6 +434,64 @@ def test_interrupted_write_leaves_the_manifest_intact(monkeypatch, tmp_path):
     assert (tmp_path / "codeword_data.json").read_text() == before
 
 
+@pytest.mark.parametrize("aborted_at, images, summaries", [
+    ("fuego", {"etna": b"new image", "fuego": b"old image"}, {"etna": "new", "fuego": "old"}),
+    ("hekla", {"etna": b"new image", "fuego": b"new image"}, {"etna": "new", "fuego": "new"}),
+])
+def test_aborted_run_leaves_images_and_entries_matching(
+        monkeypatch, tmp_path, aborted_at, images, summaries):
+    def fetch(word, force):
+        (fcd.IMAGES_DIR / f"{word}.jpg").write_bytes(b"new image")
+        if word == aborted_at:
+            raise KeyboardInterrupt
+        return _fetch_ok(word, force)
+
+    _setup_main(monkeypatch, tmp_path, fetch)
+    with pytest.raises(KeyboardInterrupt):
+        _run_main(monkeypatch, tmp_path, "--force")
+    manifest = json.loads((tmp_path / "codeword_data.json").read_text())
+    assert {w: e["summary"] for w, e in manifest["data"].items()} == summaries
+    assert {f.stem: f.read_bytes() for f in (tmp_path / "images").iterdir()} == images
+
+
+def _fetch_with_new_image(word, force):
+    (fcd.IMAGES_DIR / f"{word}.jpg").write_bytes(b"new image")
+    return _fetch_ok(word, force)
+
+
+def test_failed_save_puts_the_old_image_back(monkeypatch, tmp_path):
+    _setup_main(monkeypatch, tmp_path, _fetch_with_new_image)
+
+    def disk_full(src, dst):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(fcd.os, "replace", disk_full)
+    with pytest.raises(OSError, match="disk full"):
+        _run_main(monkeypatch, tmp_path, "--force")
+    assert (tmp_path / "images" / "etna.jpg").read_bytes() == b"old image"
+
+
+def test_obsolete_word_loses_its_entry_and_image(monkeypatch, tmp_path):
+    _setup_main(monkeypatch, tmp_path, _fetch_ok)
+    monkeypatch.setattr(fcd, "WORDS_BY_THEME", {"t": ["etna"]})
+    _, manifest = _run_main(monkeypatch, tmp_path, "--force")
+    assert list(manifest["data"]) == ["etna"]
+    assert [f.name for f in (tmp_path / "images").iterdir()] == ["etna.jpg"]
+
+
+def test_failed_save_keeps_the_image_of_an_obsolete_word(monkeypatch, tmp_path):
+    _setup_main(monkeypatch, tmp_path, _fetch_ok)
+    monkeypatch.setattr(fcd, "WORDS_BY_THEME", {"t": []})
+
+    def disk_full(src, dst):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(fcd.os, "replace", disk_full)
+    with pytest.raises(OSError, match="disk full"):
+        _run_main(monkeypatch, tmp_path)
+    assert (tmp_path / "images" / "etna.jpg").exists()
+
+
 def test_new_licence_replaces_the_recorded_one(monkeypatch, tmp_path):
     new = {"license_name": "CC0"}
     _setup_main(monkeypatch, tmp_path,
