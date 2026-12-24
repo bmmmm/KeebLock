@@ -37,7 +37,7 @@ extension SettingsView {
 
     var colorsSection: some View {
         tintedSection("Colors") {
-            Text("Two layers: the **background** is what you see initially; the **pixel** layer is what's revealed when a cell gets wiped. Default is colored bg → transparent pixel (desktop shows through). Swap them for an invert / dirty mode.")
+            Text("Two layers: the **background** is what you see initially; the **pixel** layer is what's revealed when a cell gets wiped. By default both get a random color per stage. A transparent pixel layer lets the desktop show through; swap the two for an invert / dirty mode.")
                 .font(fCaption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

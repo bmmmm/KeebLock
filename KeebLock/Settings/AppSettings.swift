@@ -43,8 +43,9 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(backgroundColor.rawValue, forKey: Keys.bgColor) }
     }
 
-    /// What's revealed when a cell gets wiped. Default: transparent (desktop visible).
-    /// Setting this to a color and bg to transparent gives the "invert / dirty" mode.
+    /// What's revealed when a cell gets wiped. Default: random per stage.
+    /// Transparent shows the desktop; a color here with a transparent bg gives
+    /// the "invert / dirty" mode.
     @Published var pixelColor: ColorPreset {
         didSet { defaults.set(pixelColor.rawValue, forKey: Keys.pixelColor) }
     }

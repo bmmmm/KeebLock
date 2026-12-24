@@ -28,7 +28,7 @@ vertex VertexOut vertexPassthrough(uint vid [[vertex_id]]) {
 // sampling so each mask cell renders as a sharp pixel block.
 //
 //   mask = 1  (intact)  → backgroundColor   (whatever the user picked / random)
-//   mask = 0  (wiped)   → pixelColor        (defaults to transparent → desktop visible)
+//   mask = 0  (wiped)   → pixelColor        (user pick / random; transparent → desktop visible)
 //
 // Setting bg=transparent + pixel=color flips the mode: starts transparent,
 // fills with color as the user "dirties" the screen.
