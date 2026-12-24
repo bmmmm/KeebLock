@@ -113,6 +113,8 @@ extension LockController {
             guard let self, self.isLocked, !self.isStopping else { return }
             DebugLog.log("click while another app is active — taking focus back")
             self.windowManager.takeFocus()
+            // Secure Event Input may have hidden modifier releases until now.
+            self.modifiers.noteInterruption()
         }
     }
 
