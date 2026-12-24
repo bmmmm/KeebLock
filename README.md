@@ -91,7 +91,8 @@ headers), not the app icon.
 ## Requirements
 
 - macOS 26 or newer (deployment target).
-- Any Mac that runs macOS 26, with a Metal-capable GPU.
+- A Mac with Apple Silicon (M1 or newer). The pre-built release does not run
+  on Intel Macs; building from source there is untested.
 - Accessibility permission — required to install the global `CGEventTap`
   that swallows keystrokes. KeebLock asks for it on first run and the
   launcher banner clears the moment you grant it in System Settings.

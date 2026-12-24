@@ -214,6 +214,9 @@ else
 
 ### Install
 
+Requires macOS 26 or newer on a Mac with Apple Silicon (M1 or newer).
+Intel Macs are not supported.
+
 1. Download \`$ZIP\` and unzip — you get \`KeebLock.app\`.
 2. Move \`KeebLock.app\` into \`/Applications\`.
 3. The app is signed with a Personal Team certificate (no Apple Developer
