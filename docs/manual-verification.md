@@ -160,3 +160,22 @@ rule was checked against the installed layouts' key tables, not with a live tap.
 
 **Pass:** the lock opens on the last letter each time.
 **Fail:** progress stalls at a letter. ⌘⌥Esc still unlocks.
+
+---
+
+## Permission revoked while locked
+
+**What changed:** The app now checks once a second whether the event tap is
+still enabled and the Accessibility permission still granted, and re-enables
+the tap or unlocks. Before, it only reacted to a notice delivered through the
+tap itself, and it re-enabled the tap without looking at the permission.
+
+**Steps:** Save your work first; the failure mode is a frozen keyboard.
+1. In Terminal, run `sleep 15; tccutil reset Accessibility bmako101.KeebLock`
+   and start a lock right away.
+2. Wait 20 seconds without touching anything.
+3. Grant the permission again afterwards.
+
+**Pass:** the lock closes within about a second of the reset, the alert
+"KeebLock unlocked itself" is in front, and typing works.
+**Fail:** the lock stays up, or keyboard and pointer freeze.

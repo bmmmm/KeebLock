@@ -70,6 +70,7 @@ extension LockController {
         // displayTick now bumps from CADisplayLink at the screen refresh
         // rate (see startDisplayLink) — this 1 Hz timer is just for
         // pause-detection + countdown, decoupled from view refresh.
+        checkEventTap()
         if let last = lastInputAt,
            Date().timeIntervalSince(last) > pauseDetectThreshold {
             isPaused = true

@@ -82,13 +82,39 @@ extension LockController {
         runLoopSource = nil
     }
 
+    /// Called every second while locked. The disable notice arrives through
+    /// the tap itself, so a tap that dies without one would leave the user
+    /// behind a lock that ignores the codeword.
+    func checkEventTap() {
+        guard let tap = eventTap else { return }
+        if !AccessibilityPermission.isGranted || !CGEvent.tapIsEnabled(tap: tap) {
+            reviveEventTap(reason: "health check")
+        }
+    }
+
+    /// Re-enables a disabled tap, or unlocks if that is not possible.
+    /// Permission is checked first: re-enabling a filtering tap after
+    /// Accessibility was revoked is reported to freeze all input until a
+    /// forced restart (github.com/jtjones09/grabbr-hops/issues/240).
+    private func reviveEventTap(reason: String) {
+        guard let tap = eventTap else { return }
+        if AccessibilityPermission.isGranted {
+            DebugLog.log("tap: disabled by \(reason) — re-enabling")
+            CGEvent.tapEnable(tap: tap, enable: true)
+            // The call reports no error, so check that it took.
+            if CGEvent.tapIsEnabled(tap: tap) { return }
+        }
+        DebugLog.log("tap: dead (\(reason)) — forcing unlock so the user isn't trapped")
+        handleDeadTap()
+    }
+
     /// The event tap could not be re-enabled (almost always: Accessibility
     /// permission revoked while locked). Break out of the dead lock instead of
     /// trapping the user, and explain why. Dispatched off the tap callback so
     /// the modal alert and window teardown don't run inside the C callback.
-    func handleDeadTap() {
+    private func handleDeadTap() {
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.isLocked else { return }
+            guard let self, self.isLocked, !self.isStopping else { return }
             self.stopLock()
             // stopLock() defers windowManager.hide() to the next run-loop turn
             // (see its comment) to avoid tearing down AppKit windows from
@@ -117,19 +143,7 @@ extension LockController {
             if type == .tapDisabledByTimeout {
                 PerfMetrics.shared.recordTapTimeout()
             }
-            DebugLog.log("tap: disabled by \(reason) — re-enabling")
-            if let tap = eventTap {
-                CGEvent.tapEnable(tap: tap, enable: true)
-                // Verify the re-enable actually took. If Accessibility
-                // permission was revoked mid-session, tapEnable is a no-op and
-                // the tap stays dead: keystrokes pass through and the user can
-                // no longer type the codeword to unlock — trapped behind a
-                // non-functional full-screen lock. Detect that and force-unlock.
-                if !CGEvent.tapIsEnabled(tap: tap) {
-                    DebugLog.log("tap: re-enable FAILED (\(reason)) — forcing unlock so the user isn't trapped")
-                    handleDeadTap()
-                }
-            }
+            reviveEventTap(reason: reason)
             return nil
         }
 
