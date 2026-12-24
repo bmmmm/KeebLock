@@ -1,0 +1,44 @@
+name: CI retry
+
+# GitHub cancels a job after 15 minutes when no macOS runner is free. Nothing
+# ran in that case, so restart it. Real failures never match and stay red.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.run_attempt < 8
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Restart jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          jobs="$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.conclusion != "success") | .id')"
+          if [ -z "$jobs" ]; then
+            echo "No unsuccessful job in attempt $ATTEMPT, not restarting."
+            exit 0
+          fi
+          for job in $jobs; do
+            messages="$(gh api "repos/$REPO/check-runs/$job/annotations" --jq '.[].message')"
+            if [[ "$messages" != *"was not acquired by Runner"* ]]; then
+              echo "Job $job failed for another reason, not restarting."
+              exit 0
+            fi
+          done
+          gh run rerun "$RUN_ID" --repo "$REPO" --failed
+          echo "Restarted run $RUN_ID after attempt $ATTEMPT."
