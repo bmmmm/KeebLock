@@ -4,7 +4,7 @@ name: CI retry
 # ran in that case, so restart it. Real failures never match and stay red.
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Swift]
     types: [completed]
 
 permissions:

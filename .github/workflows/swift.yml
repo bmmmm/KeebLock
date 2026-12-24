@@ -1,0 +1,40 @@
+name: Swift
+
+# Separate from CI because macOS runners are scarce: only changes to the app,
+# its tests or this file need one. A path filter leaves no check behind, while
+# a skipped job would count as failed in dependabot-automerge.
+on:
+  push:
+    branches: [main]
+    paths:
+      - KeebLock/**
+      - KeebLockTests/**
+      - KeebLock.xcodeproj/**
+      - .github/workflows/swift.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - KeebLock/**
+      - KeebLockTests/**
+      - KeebLock.xcodeproj/**
+      - .github/workflows/swift.yml
+
+permissions:
+  contents: read
+
+jobs:
+  swift:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run Swift unit tests
+        run: |
+          xcodebuild test \
+            -project KeebLock.xcodeproj \
+            -scheme KeebLock \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="-"
