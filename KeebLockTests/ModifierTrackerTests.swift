@@ -86,6 +86,38 @@ struct ModifierTrackerTests {
         #expect(tracker.handle(keycode: 56, flags: []) == .release)
     }
 
+    /// Left and right keycode, shared flag, and the device bit of each side.
+    private static let sides: [(left: UInt16, right: UInt16, flag: CGEventFlags, leftBit: UInt64, rightBit: UInt64)] = [
+        (55, 54, .maskCommand, 0x8, 0x10), (56, 60, .maskShift, 0x2, 0x4),
+        (58, 61, .maskAlternate, 0x20, 0x40), (59, 62, .maskControl, 0x1, 0x2000),
+    ]
+
+    // Both sides held across an interruption: the shared flag stays set when
+    // the first one goes up, only the device bits show which.
+    @Test func deviceBitsTellTheSidesApartAfterAnInterruption() {
+        for s in Self.sides {
+            for (first, second, stillDown) in [(s.left, s.right, s.rightBit), (s.right, s.left, s.leftBit)] {
+                var tracker = ModifierTracker(held: [first, second])
+                tracker.noteInterruption()
+                let flags = CGEventFlags(rawValue: s.flag.rawValue | stillDown)
+                #expect(tracker.handle(keycode: first, flags: flags) == .release)
+                #expect(tracker.handle(keycode: second, flags: []) == .release)
+                #expect(tracker.held.isEmpty)
+            }
+        }
+    }
+
+    @Test func deviceBitOfTheKeyItselfMeansPress() {
+        for s in Self.sides {
+            for (keycode, bit) in [(s.left, s.leftBit), (s.right, s.rightBit)] {
+                var tracker = ModifierTracker(held: [keycode])
+                tracker.noteInterruption()
+                let flags = CGEventFlags(rawValue: s.flag.rawValue | bit)
+                #expect(tracker.handle(keycode: keycode, flags: flags) == .press)
+            }
+        }
+    }
+
     @Test func interruptionKeepsTheEscapeHatch() {
         var tracker = ModifierTracker(held: [55, 58])
         tracker.noteInterruption()

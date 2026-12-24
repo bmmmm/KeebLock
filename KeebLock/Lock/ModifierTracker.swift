@@ -24,6 +24,11 @@ struct ModifierTracker {
         58: .maskAlternate, 61: .maskAlternate, 59: .maskControl, 62: .maskControl,
         63: .maskSecondaryFn,
     ]
+    /// NX_DEVICE…KEYMASK bits (IOLLEvent.h), which tell left from right.
+    /// Synthetic events may lack them; Fn has none.
+    private static let deviceBits: [UInt16: UInt64] = [
+        59: 0x1, 56: 0x2, 60: 0x4, 55: 0x8, 54: 0x10, 58: 0x20, 61: 0x40, 62: 0x2000,
+    ]
 
     private(set) var held: Set<UInt16>
     /// Modifiers with no event since the last interruption.
@@ -37,8 +42,8 @@ struct ModifierTracker {
     /// for every flagsChanged, warmup included: skipping a warmup-era press
     /// makes its later release look like a press — a spurious wipe, and worse,
     /// inverted parity for that modifier for the rest of the session.
-    /// `flags` are the event's own; they only decide right after an
-    /// interruption, because they can't tell left from right.
+    /// `flags` are the event's own; they only decide the first event after an
+    /// interruption.
     mutating func handle(keycode: UInt16, flags: CGEventFlags) -> Outcome {
         guard Self.keycodes.contains(keycode) else { return .notAModifier }
         // Caps Lock toggles: macOS emits ONE flagsChanged per physical press
@@ -46,12 +51,20 @@ struct ModifierTracker {
         // classified every second press as a "release" and dropped its wipe.
         // Keep it out of `held` so it can't desync the pairing set.
         if keycode == Self.capsLock { return .press }
-        if unsynced.remove(keycode) != nil, let flag = Self.flag[keycode] {
-            if flags.contains(flag) { held.remove(keycode) } else { held.insert(keycode) }
+        if unsynced.remove(keycode) != nil {
+            if Self.isDown(keycode, in: flags) { held.remove(keycode) } else { held.insert(keycode) }
         }
         if held.remove(keycode) != nil { return .release }
         held.insert(keycode)
         return .press
+    }
+
+    private static func isDown(_ keycode: UInt16, in flags: CGEventFlags) -> Bool {
+        guard let flag = flag[keycode], flags.contains(flag) else { return false }
+        let sameModifier = Self.flag.filter { $0.value == flag }.keys
+        let bothSides = sameModifier.reduce(0) { $0 | (deviceBits[$1] ?? 0) }
+        guard flags.rawValue & bothSides != 0 else { return true }
+        return flags.rawValue & (deviceBits[keycode] ?? 0) != 0
     }
 
     /// Events may have been missed (the tap was disabled), so the next event

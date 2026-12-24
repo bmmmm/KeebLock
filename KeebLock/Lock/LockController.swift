@@ -336,6 +336,9 @@ final class LockController {
             keycode != ModifierTracker.capsLock
                 && CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(keycode))
         })
+        // An event from before the seed can still be queued for the key monitor
+        // (⌘ released right after ⌘S), so let the first event's flags decide.
+        modifiers.noteInterruption()
         lastScrollAt = nil
         lastSwipeAt = nil
         lastPinchAt = nil

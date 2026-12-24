@@ -132,11 +132,13 @@ be behaviour-identical; the rules are unit-tested, the live event stream is not.
 2. Press and release each modifier once: left/right Shift, Control, Option,
    Command, and Fn.
 3. Press Caps Lock three times.
-4. Hold ⌘ and ⌥ and press Esc. Repeat in a second lock with the right-hand
+4. Start another lock with ⌘S, keep ⌘ down for a second, release it, then
+   press and release ⌘ twice.
+5. Hold ⌘ and ⌥ and press Esc. Repeat in a second lock with the right-hand
    ⌘ and ⌥.
 
-**Pass:** one wipe per modifier press and none on release, three wipes for
-Caps Lock, and ⌘⌥Esc unlocks both times.
+**Pass:** one wipe per modifier press and none on release (two in step 4),
+three wipes for Caps Lock, and ⌘⌥Esc unlocks both times.
 **Fail:** a wipe on release, every second Caps Lock press not counted, or
 ⌘⌥Esc not unlocking.
 
