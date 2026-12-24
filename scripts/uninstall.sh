@@ -8,7 +8,8 @@
 #
 # What you need to do manually afterwards:
 #   • Revoke Accessibility permission:
-#       System Settings → Privacy & Security → Accessibility → remove KeebLock
+#       System Settings → Privacy & Security → Accessibility (newer macOS
+#       versions: "System & App Protection Override") → remove KeebLock
 #
 # Usage (from repo root or inside the app bundle):
 #   scripts/uninstall.sh             # interactive
@@ -92,4 +93,5 @@ echo "KeebLock has been uninstalled."
 echo ""
 echo "One manual step remains:"
 echo "  System Settings → Privacy & Security → Accessibility"
+echo "  (newer macOS versions call it \"System & App Protection Override\")"
 echo "  → Remove KeebLock from the list to revoke the event-tap permission."

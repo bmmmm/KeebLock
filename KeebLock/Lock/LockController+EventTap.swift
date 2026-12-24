@@ -170,7 +170,8 @@ extension LockController {
             alert.messageText = "KeebLock unlocked itself"
             alert.informativeText = "The keyboard hook stopped working — most likely Accessibility "
                 + "permission was revoked. Re-grant it under System Settings › Privacy & Security › "
-                + "Accessibility before locking again."
+                + "Accessibility (newer macOS versions: “System & App Protection Override”) before "
+                + "locking again."
             alert.alertStyle = .warning
             alert.addButton(withTitle: "OK")
             alert.runModal()
