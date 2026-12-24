@@ -234,8 +234,7 @@ final class LockWindowManager {
         }
 
         // Activate AFTER all windows exist so the foreground promotion is atomic.
-        let mainScreen = NSScreen.main
-        takeFocus()
+        let keyScreen = takeFocus()?.screen
 
         // Brute-force: pin every lock window to every space across every
         // display via private CGS API. .canJoinAllSpaces alone misses
@@ -266,7 +265,7 @@ final class LockWindowManager {
             movedDisplays = switchDisplaysOutOfFullscreen(snapshot)
         }
 
-        DebugLog.log("show: \(windows.count) window(s) ordered front (level=screenSaver, key=screen[\(mainScreen.flatMap(NSScreen.screens.firstIndex(of:)) ?? -1)])")
+        DebugLog.log("show: \(windows.count) window(s) ordered front (level=screenSaver, key=screen[\(keyScreen.flatMap(NSScreen.screens.firstIndex(of:)) ?? -1)])")
         logSpacesDiagnostic(snapshot)
         logFullscreenApps()
     }
@@ -275,7 +274,9 @@ final class LockWindowManager {
     /// key. makeKeyAndOrderFront on the main-screen window pulls focus to us
     /// even if the user was just typing in another app. Trailing
     /// orderFrontRegardless on every window covers the secondary screens.
-    func takeFocus() {
+    /// Returns the window that was made key.
+    @discardableResult
+    func takeFocus() -> NSWindow? {
         NSApp.activate(ignoringOtherApps: true)
         let mainScreen = NSScreen.main
         let primary = windows.first { $0.screen == mainScreen } ?? windows.first
@@ -283,6 +284,7 @@ final class LockWindowManager {
         for window in windows where window !== primary {
             window.orderFrontRegardless()
         }
+        return primary
     }
 
     /// `forRebuild` is set when `show()` is tearing the windows down only to

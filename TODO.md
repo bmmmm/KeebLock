@@ -11,7 +11,7 @@
   and the Force Quit window would open behind the full-screen `.screenSaver`-level
   lock anyway. Replaced with detect-and-**unlock**: `handleEvent` recognises
   Escape (keycode 53) with Command+Option held — via both the tracked
-  `pressedModifiers` set and the event flags — and calls `stopLock()`, which
+  `ModifierTracker` and the event flags — and calls `stopLock()`, which
   reliably frees the user and tears down the occluding window. Not counted as a
   wipe. **Hardware-verified 2026-06-02:** ⌘⌥Esc unlocks during an active lock.
   Memory `keeblock-threat-model` updated to record the verified escape.
