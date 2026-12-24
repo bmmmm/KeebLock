@@ -361,6 +361,55 @@ def test_force_transient_error_keeps_entry_and_image_and_fails(monkeypatch, tmp_
     assert "fuego" in capsys.readouterr().err
 
 
+def _fetch_without_licence(word, force):
+    (fcd.IMAGES_DIR / f"{word}.jpg").write_bytes(b"new image")
+    return {"summary": "new", "image_attribution": None}
+
+
+def _record_licence(tmp_path, word):
+    path = tmp_path / "codeword_data.json"
+    manifest = json.loads(path.read_text())
+    manifest["data"][word]["image_attribution"] = {"license_name": "CC BY 4.0"}
+    path.write_text(json.dumps(manifest))
+    return manifest["data"][word]
+
+
+def test_failed_licence_lookup_keeps_the_recorded_licence(monkeypatch, tmp_path, capsys):
+    _setup_main(monkeypatch, tmp_path, _fetch_without_licence)
+    licensed = _record_licence(tmp_path, "etna")
+    status, manifest = _run_main(monkeypatch, tmp_path, "--force")
+    assert status == 1
+    assert manifest["data"]["etna"] == licensed
+    assert (tmp_path / "images" / "etna.jpg").read_bytes() == b"old image"
+    # Nothing recorded, nothing to lose: these take the new data.
+    assert manifest["data"]["fuego"]["summary"] == "new"
+    assert manifest["data"]["hekla"]["summary"] == "new"
+    assert "re-run for: etna\n" in capsys.readouterr().err
+
+
+def test_new_licence_replaces_the_recorded_one(monkeypatch, tmp_path):
+    new = {"license_name": "CC0"}
+    _setup_main(monkeypatch, tmp_path,
+                lambda word, force: {"summary": "new", "image_attribution": new})
+    _record_licence(tmp_path, "etna")
+    status, manifest = _run_main(monkeypatch, tmp_path, "--force")
+    assert status == 0
+    assert manifest["data"]["etna"]["image_attribution"] == new
+
+
+def test_failed_licence_lookup_without_an_old_image_leaves_none(monkeypatch, tmp_path):
+    # An image left behind would make the next run count the word as complete,
+    # pairing the new picture with the old licence.
+    _setup_main(monkeypatch, tmp_path, _fetch_without_licence)
+    licensed = _record_licence(tmp_path, "etna")
+    image = tmp_path / "images" / "etna.jpg"
+    image.unlink()
+    status, manifest = _run_main(monkeypatch, tmp_path, "--only", "etna")
+    assert status == 1
+    assert manifest["data"]["etna"] == licensed
+    assert not image.exists()
+
+
 def test_no_usable_data_keeps_existing_entry_and_image(monkeypatch, tmp_path, capsys):
     _setup_main(monkeypatch, tmp_path, _fetch_giving_up_on("fuego", None))
     status, manifest = _run_main(monkeypatch, tmp_path, "--force")

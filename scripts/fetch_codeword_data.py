@@ -635,6 +635,12 @@ def main() -> int:
                           if existing is not None and image_target.exists() else None)
             try:
                 entry = fetch_word(word, force=args.force)
+                # fetch_word() tolerates a failed licence lookup. Good enough
+                # for a new word, but it must not erase a recorded licence.
+                if (entry is not None and not entry.get("image_attribution")
+                        and (existing or {}).get("image_attribution")):
+                    image_target.unlink(missing_ok=True)
+                    raise TransientFetchError("image licence lookup failed")
             except TransientFetchError as e:
                 # A network/API blip is not "no data". Keep any existing entry
                 # (and its agent-authored did_you_know) untouched rather than
