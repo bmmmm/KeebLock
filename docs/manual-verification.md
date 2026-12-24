@@ -200,3 +200,16 @@ KeebLock in this state is not.
 **Pass:** the wipe counter goes up by one per key in both cases and the
 codeword unlocks. Note what ⌘⌥Esc does in step 3; macOS may handle it itself.
 **Fail:** the counter stays at zero, or every key counts twice.
+
+---
+
+## HUD counters refresh only after input
+
+**What changed:** The counters used to redraw about 15 times a second for the
+whole lock. They now redraw only when there was input since the last redraw.
+
+**Steps:** Start a lock. Type a burst, click, scroll, press a volume key and
+swipe between Spaces, pausing two seconds after each and reading the counters.
+
+**Pass:** every counter shows its final value at once and does not change later.
+**Fail:** a counter lags behind until the next input.

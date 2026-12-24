@@ -58,4 +58,45 @@ struct LockControllerTests {
             #expect(controller.keystrokeCount == 0)
         }
     }
+
+    // MARK: - counter readouts
+
+    @Test func readoutsRefreshOncePerInput() throws {
+        try withController { controller in
+            controller.lastInputAt = Date(timeIntervalSinceReferenceDate: 1)
+            let tick = controller.displayTick
+            controller.refreshReadouts()
+            controller.refreshReadouts()
+            #expect(controller.displayTick == tick + 1)
+            controller.lastInputAt = Date(timeIntervalSinceReferenceDate: 2)
+            controller.refreshReadouts()
+            #expect(controller.displayTick == tick + 2)
+        }
+    }
+
+    // A counter that moves without setting lastInputAt would stay stale on
+    // screen. Raw values are listed in installEventTap().
+    @Test(arguments: [1, 3, 10, 12, 18, 22, 25, 30, 31, 32] as [UInt32])
+    func everyCountedEventSetsLastInput(rawType: UInt32) throws {
+        try withController { controller in
+            let type = try #require(CGEventType(rawValue: rawType))
+            let isKey = type == .keyDown || type == .flagsChanged
+            let event = try #require(isKey
+                ? CGEvent(keyboardEventSource: nil, virtualKey: type == .keyDown ? 0 : 56, keyDown: true)
+                : CGEvent(source: nil))
+            controller.modifiers = ModifierTracker()
+            controller.lastInputAt = nil
+            let before = counters(controller)
+            _ = controller.handleEvent(type: type, event: event)
+            #expect(counters(controller) != before)
+            #expect(controller.lastInputAt != nil)
+        }
+    }
+
+    private func counters(_ c: LockController) -> [Int] {
+        [c.keystrokeCount, c.letterCount, c.numberCount, c.symbolCount, c.controlKeyCount,
+         c.functionKeyCount, c.mediaKeyCount, c.leftClickCount, c.rightClickCount,
+         c.middleClickCount, c.backClickCount, c.forwardClickCount, c.scrollCount,
+         c.swipeCount, c.pinchCount, c.rotateCount]
+    }
 }

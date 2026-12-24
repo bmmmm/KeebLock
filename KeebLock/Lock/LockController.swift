@@ -145,6 +145,8 @@ final class LockController {
     @ObservationIgnored var displayLink: CADisplayLink?
     @ObservationIgnored var displayLinkBridge: DisplayLinkBridge?
     @ObservationIgnored var lastInputAt: Date?
+    /// `lastInputAt` as of the last `displayTick` bump.
+    @ObservationIgnored var readoutsShowInputAt: Date?
     /// Pairs flagsChanged events into press/release and holds the set of
     /// modifiers currently down.
     @ObservationIgnored var modifiers = ModifierTracker()

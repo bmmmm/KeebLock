@@ -30,8 +30,8 @@ extension LockController {
         stopDisplayLink()
     }
 
-    /// Native-refresh-rate driver for the @Observable `displayTick`. Each
-    /// fire bumps the tick, which propagates to subscribed views as a
+    /// Native-refresh-rate driver for the @Observable `displayTick`. A fire
+    /// after new input bumps the tick, which propagates to subscribed views as a
     /// transaction for the same frame the system was already going to
     /// render — view body re-evals fit inside the rendering window
     /// instead of carving a separate MainActor preemption out of the
@@ -43,7 +43,7 @@ extension LockController {
             return
         }
         let bridge = DisplayLinkBridge { [weak self] in
-            self?.displayTick &+= 1
+            self?.refreshReadouts()
         }
         let link = screen.displayLink(target: bridge, selector: #selector(DisplayLinkBridge.fire))
         // Native refresh (60-120 Hz) on a busy MainActor (event-tap callbacks
@@ -58,6 +58,15 @@ extension LockController {
         link.add(to: .main, forMode: .common)
         displayLinkBridge = bridge
         displayLink = link
+    }
+
+    /// Bumps `displayTick` only if there was input since the last bump. Every
+    /// counter change also sets `lastInputAt`, so without new input the
+    /// subscribed views would re-evaluate to the same content.
+    func refreshReadouts() {
+        guard lastInputAt != readoutsShowInputAt else { return }
+        readoutsShowInputAt = lastInputAt
+        displayTick &+= 1
     }
 
     func stopDisplayLink() {
