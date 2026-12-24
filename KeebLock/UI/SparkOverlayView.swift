@@ -1,3 +1,4 @@
+import QuartzCore
 import SwiftUI
 
 // MARK: - Particle types
@@ -6,14 +7,14 @@ private struct SparkParticle: Identifiable {
     let id = UUID()
     let x, y, size: Double
     let color: Color
-    let born: Date = .now
+    let born = CACurrentMediaTime()
     static let lifetime = 0.85
 }
 
 private struct RainDrop: Identifiable {
     let id = UUID()
     let x, y, length, speed: Double
-    let born: Date = .now
+    let born = CACurrentMediaTime()
     static let lifetime = 0.75
 }
 
@@ -21,21 +22,21 @@ private struct MatrixChar: Identifiable {
     let id = UUID()
     let x, y, speed: Double
     let char: String
-    let born: Date = .now
+    let born = CACurrentMediaTime()
     static let lifetime = 1.1
 }
 
 private struct BubbleParticle: Identifiable {
     let id = UUID()
     let x, y, size, speed: Double
-    let born: Date = .now
+    let born = CACurrentMediaTime()
     static let lifetime = 1.4
 }
 
 private struct SnowFlake: Identifiable {
     let id = UUID()
     let x, y, size, speed, drift, phase: Double
-    let born: Date = .now
+    let born = CACurrentMediaTime()
     static let lifetime = 2.0
 }
 
@@ -62,7 +63,7 @@ struct SparkOverlayView: View {
     @State private var bubbles:  [BubbleParticle]   = []
     @State private var flakes:   [SnowFlake]        = []
     @State private var viewSize: CGSize = .zero
-    /// Wall-clock timestamp of the last spawn. Used to debounce
+    /// Monotonic timestamp of the last spawn. Used to debounce
     /// triggerCount-driven onChange invocations to ~60 Hz max — anything
     /// faster than that is wasted because the canvas can only paint at
     /// the display refresh rate anyway.
@@ -110,7 +111,9 @@ struct SparkOverlayView: View {
             if hasActiveParticles {
                 TimelineView(.animation) { tl in
                     Canvas { ctx, size in
-                        let now = tl.date
+                        // Frame time on the monotonic clock: a clock change
+                        // mid-lock must not freeze or drop the particles.
+                        let now = CACurrentMediaTime() + tl.date.timeIntervalSinceNow
                         switch settings.screenEffect {
                         case .sparks:  drawSparks(ctx: ctx, now: now)
                         case .rain:    drawRain(ctx: ctx, now: now, size: size)
@@ -158,7 +161,7 @@ struct SparkOverlayView: View {
             // per frame". A timestamp gate is one synchronous mutation
             // per accepted spawn, batched cleanly with the array writes
             // inside spawn() below.
-            let now = Date().timeIntervalSinceReferenceDate
+            let now = CACurrentMediaTime()
             guard now - lastSpawnAt >= 1.0 / 60.0 else { return }
             lastSpawnAt = now
             let size = viewSize.width > 0 ? viewSize : CGSize(width: 1920, height: 1080)
@@ -174,12 +177,12 @@ struct SparkOverlayView: View {
             // overlay falls back to the zero-cost static branch.
             try? await Task.sleep(for: .seconds(Self.maxParticleLifetime + 0.1))
             guard !Task.isCancelled else { return }
-            let now = Date()
-            sparks.removeAll  { now.timeIntervalSince($0.born) >= SparkParticle.lifetime }
-            drops.removeAll   { now.timeIntervalSince($0.born) >= RainDrop.lifetime }
-            chars.removeAll   { now.timeIntervalSince($0.born) >= MatrixChar.lifetime }
-            bubbles.removeAll { now.timeIntervalSince($0.born) >= BubbleParticle.lifetime }
-            flakes.removeAll  { now.timeIntervalSince($0.born) >= SnowFlake.lifetime }
+            let now = CACurrentMediaTime()
+            sparks.removeAll  { now - $0.born >= SparkParticle.lifetime }
+            drops.removeAll   { now - $0.born >= RainDrop.lifetime }
+            chars.removeAll   { now - $0.born >= MatrixChar.lifetime }
+            bubbles.removeAll { now - $0.born >= BubbleParticle.lifetime }
+            flakes.removeAll  { now - $0.born >= SnowFlake.lifetime }
         }
     }
 
@@ -205,8 +208,8 @@ struct SparkOverlayView: View {
         // hundreds of expired particles on every frame just to `continue` past
         // them in drawSparks. count*25 hard-cap (=750 for default count=30)
         // also amplified the cost.
-        let now = Date()
-        sparks.removeAll { now.timeIntervalSince($0.born) >= SparkParticle.lifetime }
+        let now = CACurrentMediaTime()
+        sparks.removeAll { now - $0.born >= SparkParticle.lifetime }
 
         let m = 80.0
         let cx = Double.random(in: m...max(m+1, size.width - m))
@@ -227,9 +230,9 @@ struct SparkOverlayView: View {
         if sparks.count > 200 { sparks.removeFirst(sparks.count - 200) }
     }
 
-    private func drawSparks(ctx: GraphicsContext, now: Date) {
+    private func drawSparks(ctx: GraphicsContext, now: TimeInterval) {
         for p in sparks {
-            let age = now.timeIntervalSince(p.born)
+            let age = now - p.born
             guard age < SparkParticle.lifetime else { continue }
             let t = age / SparkParticle.lifetime
             var g = ctx
@@ -245,8 +248,8 @@ struct SparkOverlayView: View {
     // MARK: - Rain
 
     private func spawnRain(in size: CGSize, count: Int) {
-        let now = Date()
-        drops.removeAll { now.timeIntervalSince($0.born) >= RainDrop.lifetime }
+        let now = CACurrentMediaTime()
+        drops.removeAll { now - $0.born >= RainDrop.lifetime }
         let n = max(2, count / 2)
         for _ in 0..<n {
             drops.append(RainDrop(
@@ -259,9 +262,9 @@ struct SparkOverlayView: View {
         if drops.count > 200 { drops.removeFirst(drops.count - 200) }
     }
 
-    private func drawRain(ctx: GraphicsContext, now: Date, size: CGSize) {
+    private func drawRain(ctx: GraphicsContext, now: TimeInterval, size: CGSize) {
         for d in drops {
-            let age = now.timeIntervalSince(d.born)
+            let age = now - d.born
             guard age < RainDrop.lifetime else { continue }
             let t = age / RainDrop.lifetime
             let y0 = d.y + d.speed * age
@@ -277,8 +280,8 @@ struct SparkOverlayView: View {
     // MARK: - Matrix
 
     private func spawnMatrix(in size: CGSize, count: Int) {
-        let now = Date()
-        chars.removeAll { now.timeIntervalSince($0.born) >= MatrixChar.lifetime }
+        let now = CACurrentMediaTime()
+        chars.removeAll { now - $0.born >= MatrixChar.lifetime }
         let n = max(1, count / 3)
         for _ in 0..<n {
             chars.append(MatrixChar(
@@ -291,9 +294,9 @@ struct SparkOverlayView: View {
         if chars.count > 200 { chars.removeFirst(chars.count - 200) }
     }
 
-    private func drawMatrix(ctx: GraphicsContext, now: Date, size: CGSize) {
+    private func drawMatrix(ctx: GraphicsContext, now: TimeInterval, size: CGSize) {
         for mc in chars {
-            let age = now.timeIntervalSince(mc.born)
+            let age = now - mc.born
             guard age < MatrixChar.lifetime else { continue }
             let t = age / MatrixChar.lifetime
             let y = mc.y + mc.speed * age
@@ -310,8 +313,8 @@ struct SparkOverlayView: View {
     // MARK: - Bubbles
 
     private func spawnBubbles(in size: CGSize, count: Int) {
-        let now = Date()
-        bubbles.removeAll { now.timeIntervalSince($0.born) >= BubbleParticle.lifetime }
+        let now = CACurrentMediaTime()
+        bubbles.removeAll { now - $0.born >= BubbleParticle.lifetime }
         let n = max(1, count / 3)
         for _ in 0..<n {
             bubbles.append(BubbleParticle(
@@ -324,9 +327,9 @@ struct SparkOverlayView: View {
         if bubbles.count > 200 { bubbles.removeFirst(bubbles.count - 200) }
     }
 
-    private func drawBubbles(ctx: GraphicsContext, now: Date, size: CGSize) {
+    private func drawBubbles(ctx: GraphicsContext, now: TimeInterval, size: CGSize) {
         for b in bubbles {
-            let age = now.timeIntervalSince(b.born)
+            let age = now - b.born
             guard age < BubbleParticle.lifetime else { continue }
             let t = age / BubbleParticle.lifetime
             let opacity = (1.0 - pow(t, 2.0)) * 0.75
@@ -348,8 +351,8 @@ struct SparkOverlayView: View {
     // MARK: - Snow
 
     private func spawnSnow(in size: CGSize, count: Int) {
-        let now = Date()
-        flakes.removeAll { now.timeIntervalSince($0.born) >= SnowFlake.lifetime }
+        let now = CACurrentMediaTime()
+        flakes.removeAll { now - $0.born >= SnowFlake.lifetime }
         let n = max(2, count / 2)
         for _ in 0..<n {
             flakes.append(SnowFlake(
@@ -364,9 +367,9 @@ struct SparkOverlayView: View {
         if flakes.count > 250 { flakes.removeFirst(flakes.count - 250) }
     }
 
-    private func drawSnow(ctx: GraphicsContext, now: Date, size: CGSize) {
+    private func drawSnow(ctx: GraphicsContext, now: TimeInterval, size: CGSize) {
         for f in flakes {
-            let age = now.timeIntervalSince(f.born)
+            let age = now - f.born
             guard age < SnowFlake.lifetime else { continue }
             let t = age / SnowFlake.lifetime
             let cx = f.x + f.drift * sin(age * 1.8 + f.phase)
