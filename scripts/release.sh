@@ -27,12 +27,20 @@ if [ -z "$VERSION" ]; then
     echo "example: $(basename "$0") 0.1.0" >&2
     exit 2
 fi
+if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "error: version must look like 0.1.0 (no leading 'v'), got '$VERSION'" >&2
+    exit 2
+fi
 
 CUSTOM_NOTES=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --notes)
-            CUSTOM_NOTES="${2:-}"
+            if [ -z "${2:-}" ]; then
+                echo "error: --notes needs a text" >&2
+                exit 2
+            fi
+            CUSTOM_NOTES="$2"
             shift 2
             ;;
         *)
@@ -53,6 +61,12 @@ fi
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 if [ "$BRANCH" != "main" ]; then
     echo "error: not on main (you're on $BRANCH)" >&2
+    exit 1
+fi
+# Pushing the tag alone would publish commits that main on Forgejo lacks.
+git fetch --quiet origin main
+if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+    echo "error: HEAD differs from main on origin — push or pull first" >&2
     exit 1
 fi
 if git rev-parse "$TAG" >/dev/null 2>&1; then
@@ -82,9 +96,13 @@ if [ -z "$RELEASE_LOGIN" ]; then
     echo "error: no tea login resolved — set one (tea login default <name>) or pass RELEASE_LOGIN=<name>" >&2
     exit 1
 fi
-RELEASE_USER="$(tea logins list 2>/dev/null | awk -v l="$RELEASE_LOGIN" -F'│' '$2 ~ l {gsub(/ /,"",$5); print $5}' || true)"
+RELEASE_USER="$(tea logins list 2>/dev/null | awk -v l="$RELEASE_LOGIN" -F'│' '{gsub(/ /,"",$2); gsub(/ /,"",$5)} $2 == l {print $5}' || true)"
+if [ -z "$RELEASE_USER" ]; then
+    echo "error: tea has no login named '$RELEASE_LOGIN' (see: tea logins list)" >&2
+    exit 1
+fi
 echo "==> Release target: $OWNER_REPO on $REMOTE_HOST"
-echo "    authoring as tea login '$RELEASE_LOGIN'${RELEASE_USER:+ (user $RELEASE_USER)} — override with RELEASE_LOGIN=<name>"
+echo "    authoring as tea login '$RELEASE_LOGIN' (user $RELEASE_USER) — override with RELEASE_LOGIN=<name>"
 
 # --- Build Release with version pinned ---------------------------------------
 # Build BEFORE tagging: the version is pinned via the VERSION env var, not the
@@ -107,14 +125,20 @@ fi
 # folder resource copy (it appears nowhere in pbxproj). A future membership
 # exception, rename, or ignore rule could silently drop it — fail the release
 # instead of shipping an unlicensed redistribution.
-if [ ! -f "$APP/Contents/Resources/CREDITS.md" ]; then
-    echo "error: CREDITS.md missing from $APP/Contents/Resources" >&2
+if [ ! -s "$APP/Contents/Resources/CREDITS.md" ]; then
+    echo "error: CREDITS.md missing or empty in $APP/Contents/Resources" >&2
     echo "       The codeword-image attribution file must ship in the bundle" >&2
     echo "       (license requirement for the share-alike images). Check that" >&2
     echo "       KeebLock/Resources/CodewordImages/CREDITS.md exists and is" >&2
     echo "       still picked up by the resource copy, then rebuild." >&2
     exit 1
 fi
+
+# Reading the signature below does not check it; this does.
+codesign --verify --deep --strict "$APP" || {
+    echo "error: $APP has no valid signature" >&2
+    exit 1
+}
 
 # --- Package -----------------------------------------------------------------
 echo "==> Packaging $ZIP"
@@ -242,9 +266,9 @@ print_post_tag_recovery_hint() {
     echo "         a) unwind and start over:" >&2
     echo "              git push origin :refs/tags/$TAG && git tag -d $TAG" >&2
     echo "            and re-run: scripts/release.sh $VERSION" >&2
-    echo "         b) or publish by hand via 'tea releases create $TAG ...'" >&2
-    echo "              asset: $ZIP_ABS" >&2
-    echo "              notes: $NOTES_FILE" >&2
+    echo "         b) or publish by hand:" >&2
+    echo "              (cd \"\$HOME\" && tea releases create \"$TAG\" --repo \"$OWNER_REPO\" --login \"$RELEASE_LOGIN\" --title \"KeebLock $VERSION\" --note \"\$(cat \"$NOTES_FILE\")\")" >&2
+    echo "              (cd \"\$HOME\" && tea releases assets create \"$TAG\" \"$ZIP_ABS\" --repo \"$OWNER_REPO\" --login \"$RELEASE_LOGIN\")" >&2
 }
 
 # --- Publish via Forgejo CLI -------------------------------------------------
