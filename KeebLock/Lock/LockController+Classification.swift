@@ -53,7 +53,7 @@ extension LockController {
                                suppressFeedback: Bool = false,
                                skipWipe: Bool = false) {
         keystrokeCount += 1
-        let now = Date()
+        let now = Date().timeIntervalSince1970
         // Tag-only by default; expanded to include keycode + normalised
         // keyboard position when verbose perf is on. The expanded form
         // exists to debug positional-mode behaviour (which key fired
@@ -93,8 +93,8 @@ extension LockController {
 
         sessionKeyCounts[keycode, default: 0] += 1
         overallKeyCounts[keycode, default: 0] += 1
-        if sessionTrailStartedAt == nil { sessionTrailStartedAt = now.timeIntervalSince1970 }
-        sessionTrail.append(TrailPoint(keycode: keycode, timestamp: now.timeIntervalSince1970))
+        if sessionTrailStartedAt == nil { sessionTrailStartedAt = now }
+        sessionTrail.append(TrailPoint(keycode: keycode, timestamp: now))
         if sessionTrail.count > Self.trailMaxPoints {
             sessionTrail.removeFirst(sessionTrail.count - Self.trailMaxPoints)
         }
@@ -115,9 +115,9 @@ extension LockController {
         if suppressFeedback {
             // Audio/sparks skipped (final unlock keystroke), but the
             // pause detector still needs to see the input.
-            lastInputAt = now
+            lastInputAt = CACurrentMediaTime()
         } else {
-            triggerInputFeedback(now: now)
+            triggerInputFeedback()
         }
     }
 

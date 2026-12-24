@@ -196,7 +196,7 @@ final class SoundPlayer {
     // Does only a fast throttle check on the calling thread and immediately
     // dispatches all audio I/O async — never blocks the event tap.
     func play() {
-        let now = Date().timeIntervalSinceReferenceDate
+        let now = CACurrentMediaTime()
         guard now - lastPlayTime >= throttleInterval else { return }
         lastPlayTime = now
 

@@ -144,16 +144,18 @@ final class LockController {
     /// no separate MainActor preemption window like a Timer would create.
     @ObservationIgnored var displayLink: CADisplayLink?
     @ObservationIgnored var displayLinkBridge: DisplayLinkBridge?
-    @ObservationIgnored var lastInputAt: Date?
+    // Throttles and timeouts run on CACurrentMediaTime(): Date can be set back
+    // mid-lock, which would hold them shut until the clock catches up.
+    @ObservationIgnored var lastInputAt: TimeInterval?
     /// `lastInputAt` as of the last `displayTick` bump.
-    @ObservationIgnored var readoutsShowInputAt: Date?
+    @ObservationIgnored var readoutsShowInputAt: TimeInterval?
     /// Pairs flagsChanged events into press/release and holds the set of
     /// modifiers currently down.
     @ObservationIgnored var modifiers = ModifierTracker()
-    @ObservationIgnored var lastScrollAt: Date?
-    @ObservationIgnored var lastSwipeAt: Date?
-    @ObservationIgnored var lastPinchAt: Date?
-    @ObservationIgnored var lastRotateAt: Date?
+    @ObservationIgnored var lastScrollAt: TimeInterval?
+    @ObservationIgnored var lastSwipeAt: TimeInterval?
+    @ObservationIgnored var lastPinchAt: TimeInterval?
+    @ObservationIgnored var lastRotateAt: TimeInterval?
     @ObservationIgnored var spaceObserver: NSObjectProtocol?
     /// Watches for display arrangement changes (monitor hot-plug/unplug,
     /// resolution or primary-display change) so we can rebuild the lock
@@ -199,7 +201,7 @@ final class LockController {
     static let sparkTriggerMinInterval: TimeInterval = 1.0 / 60.0
 
     @ObservationIgnored let pauseDetectThreshold: TimeInterval = 30
-    /// Window after lockStartedAt during which non-keyboard events are still
+    /// Window after the lock start during which non-keyboard events are still
     /// swallowed by the tap but not counted/sounded/sparked. Eats the burst
     /// from `windowManager.show()` activating the lock window — Magic Mouse
     /// emits a `.gesture` stream the moment the cursor crosses the new
@@ -216,6 +218,8 @@ final class LockController {
     static let trailMaxPoints = 5000
 
     @ObservationIgnored var lockStartedAt: Date?
+    /// Same moment on the monotonic clock, for `isInWarmup`.
+    @ObservationIgnored var warmupStartedAt: TimeInterval?
     /// Set synchronously at the top of `stopLock()` so a re-entry from a
     /// different code path (e.g. timer auto-unlock firing between codeword
     /// match and the deferred `isLocked = false`) doesn't run the teardown
@@ -358,7 +362,7 @@ final class LockController {
         lastFactRotationKeystroke = 0
         totalSeconds = max(60, durationMinutes * 60)
         remainingSeconds = totalSeconds
-        lastInputAt = Date()
+        lastInputAt = CACurrentMediaTime()
         isPaused = false
 
         // Bring up the tap FIRST. Only when it sticks do we mark the session
@@ -370,6 +374,7 @@ final class LockController {
             return
         }
         lockStartedAt = Date()
+        warmupStartedAt = CACurrentMediaTime()
         PerfMetrics.shared.sessionStart()
         soundPlayer.warmUp()
         installSpaceObserver()
@@ -458,6 +463,7 @@ final class LockController {
         )
         CleaningHistory.shared.record(session)
         lockStartedAt = nil
+        warmupStartedAt = nil
     }
 
     /// Clear the current-session cleanmap. Doesn't touch overall.
@@ -490,13 +496,12 @@ final class LockController {
     /// unlock timer would freeze after `pauseDetectThreshold` seconds of
     /// no-typing even when the user is actively mousing / clicking /
     /// scrolling around the keyboard during cleaning.
-    func triggerInputFeedback(now: Date = Date()) {
+    func triggerInputFeedback(now: TimeInterval = CACurrentMediaTime()) {
         lastInputAt = now
         if AppSettings.shared.soundEnabled { soundPlayer.play() }
         if AppSettings.shared.effectEnabled {
-            let nowRef = now.timeIntervalSinceReferenceDate
-            if nowRef - lastSparkTriggerAt >= Self.sparkTriggerMinInterval {
-                lastSparkTriggerAt = nowRef
+            if now - lastSparkTriggerAt >= Self.sparkTriggerMinInterval {
+                lastSparkTriggerAt = now
                 sparkTrigger &+= 1
             }
         }

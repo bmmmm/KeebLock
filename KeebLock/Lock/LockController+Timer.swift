@@ -81,7 +81,7 @@ extension LockController {
         // pause-detection + countdown, decoupled from view refresh.
         checkEventTap()
         if let last = lastInputAt,
-           Date().timeIntervalSince(last) > pauseDetectThreshold {
+           CACurrentMediaTime() - last > pauseDetectThreshold {
             isPaused = true
             return
         }

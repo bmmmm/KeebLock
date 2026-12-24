@@ -63,12 +63,12 @@ struct LockControllerTests {
 
     @Test func readoutsRefreshOncePerInput() throws {
         try withController { controller in
-            controller.lastInputAt = Date(timeIntervalSinceReferenceDate: 1)
+            controller.lastInputAt = 1
             let tick = controller.displayTick
             controller.refreshReadouts()
             controller.refreshReadouts()
             #expect(controller.displayTick == tick + 1)
-            controller.lastInputAt = Date(timeIntervalSinceReferenceDate: 2)
+            controller.lastInputAt = 2
             controller.refreshReadouts()
             #expect(controller.displayTick == tick + 2)
         }

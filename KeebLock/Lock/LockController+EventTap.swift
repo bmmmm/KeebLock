@@ -274,8 +274,8 @@ extension LockController {
             // 0.4 s is conservative: a quick two-finger flick still registers
             // as one scroll, but a slow continuous drag no longer machine-guns
             // the counter every quarter-second.
-            let now = Date()
-            if lastScrollAt == nil || now.timeIntervalSince(lastScrollAt!) > 0.4 {
+            let now = CACurrentMediaTime()
+            if lastScrollAt == nil || now - lastScrollAt! > 0.4 {
                 scrollCount += 1
                 PerfMetrics.shared.recordEvent("scroll")
                 triggerInputFeedback()
@@ -292,7 +292,7 @@ extension LockController {
             // clicked or typed. Without this update the auto-unlock timer
             // freezes after `pauseDetectThreshold` even though the user is
             // physically present at the keyboard.
-            lastInputAt = Date()
+            lastInputAt = CACurrentMediaTime()
             return nil
         }
         if type.rawValue == 31 {
@@ -302,8 +302,8 @@ extension LockController {
             // activeSpaceDidChange (typical case on macOS 26+) only counts
             // once across both code paths.
             if isInWarmup { return nil }
-            let now = Date()
-            if lastSwipeAt == nil || now.timeIntervalSince(lastSwipeAt!) > 0.4 {
+            let now = CACurrentMediaTime()
+            if lastSwipeAt == nil || now - lastSwipeAt! > 0.4 {
                 swipeCount += 1
                 PerfMetrics.shared.recordEvent("swipe")
                 triggerInputFeedback()
@@ -320,8 +320,8 @@ extension LockController {
             // 1.0 s debounce collapses one physical pinch (which streams
             // ~60 Hz) into one count.
             if isInWarmup { return nil }
-            let now = Date()
-            if lastPinchAt == nil || now.timeIntervalSince(lastPinchAt!) > 1.0 {
+            let now = CACurrentMediaTime()
+            if lastPinchAt == nil || now - lastPinchAt! > 1.0 {
                 pinchCount += 1
                 PerfMetrics.shared.recordEvent("pinch")
                 triggerInputFeedback()
@@ -335,8 +335,8 @@ extension LockController {
             // already real; debounce collapses the per-frame stream to
             // one count.
             if isInWarmup { return nil }
-            let now = Date()
-            if lastRotateAt == nil || now.timeIntervalSince(lastRotateAt!) > 1.0 {
+            let now = CACurrentMediaTime()
+            if lastRotateAt == nil || now - lastRotateAt! > 1.0 {
                 rotateCount += 1
                 PerfMetrics.shared.recordEvent("rotate")
                 triggerInputFeedback()
@@ -359,7 +359,7 @@ extension LockController {
             // Swallow silently; the discrete branches above own the count.
             // Bump lastInputAt so the pause timer doesn't trip on a user
             // who's mid-touch-session without producing a discrete event.
-            lastInputAt = Date()
+            lastInputAt = CACurrentMediaTime()
             return nil
         }
 

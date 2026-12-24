@@ -36,8 +36,8 @@ extension LockController {
                 // (the OS dispatches the gesture above our event tap). Map
                 // them onto swipeCount with a debounce so a `.swipe` (31) and
                 // its follow-up activeSpaceDidChange don't double-count.
-                let now = Date()
-                if self.lastSwipeAt == nil || now.timeIntervalSince(self.lastSwipeAt!) > 0.4 {
+                let now = CACurrentMediaTime()
+                if self.lastSwipeAt == nil || now - self.lastSwipeAt! > 0.4 {
                     self.swipeCount += 1
                     PerfMetrics.shared.recordEvent("swipe (space)")
                     self.triggerInputFeedback()
@@ -55,8 +55,8 @@ extension LockController {
     /// induced `activeSpaceDidChange`, etc.). Keyboard is exempt elsewhere
     /// so the user can start typing the codeword immediately.
     var isInWarmup: Bool {
-        guard let started = lockStartedAt else { return false }
-        return Date().timeIntervalSince(started) < warmupGracePeriod
+        guard let started = warmupStartedAt else { return false }
+        return CACurrentMediaTime() - started < warmupGracePeriod
     }
 
     func removeSpaceObserver() {

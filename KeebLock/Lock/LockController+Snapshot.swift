@@ -78,7 +78,7 @@ extension LockController {
     /// Auto-snapshot is gated on verbosePerfEnabled at the call site, so
     /// no overhead in normal use.
     func checkAnyEventCursorJump(_ loc: CGPoint, eventLabel: String) {
-        let now = Date().timeIntervalSinceReferenceDate
+        let now = CACurrentMediaTime()
         defer {
             lastAnyEventCursor = loc
             lastAnyEventAt = now
