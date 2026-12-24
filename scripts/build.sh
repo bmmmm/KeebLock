@@ -88,6 +88,11 @@ xcodebuild \
     "$ACTION" >"$LOG" 2>&1
 status=$?
 
+# xcodebuild registers its product with macOS, which then shows up in Spotlight
+# as a second KeebLock beside the installed one.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
+    -u "$PWD/$DERIVED/Build/Products/$CONFIGURATION/KeebLock.app" >/dev/null 2>&1
+
 # Last 40 lines of stdin, saying so when that hides some.
 cap() {
     awk '{ l[NR] = $0 }
