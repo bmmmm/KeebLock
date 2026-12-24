@@ -137,6 +137,16 @@ struct CleaningHistoryTests {
         }
     }
 
+    @Test func clearAlsoRemovesTheCorruptArchive() {
+        withDefaults { d in
+            d.set(Data("bad blob".utf8), forKey: "cleaningHistory")
+            let history = CleaningHistory(defaults: d)
+            #expect(d.data(forKey: "cleaningHistory.corrupt") != nil)
+            history.clear()
+            #expect(d.data(forKey: "cleaningHistory.corrupt") == nil)
+        }
+    }
+
     @Test func lastWipeReturnsMostRecentStart() {
         withDefaults { d in
             let history = CleaningHistory(defaults: d)

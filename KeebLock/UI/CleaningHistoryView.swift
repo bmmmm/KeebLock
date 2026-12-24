@@ -270,7 +270,7 @@ struct CleaningHistoryView: View {
 
             // Stages as dots
             HStack(spacing: 4) {
-                ForEach(0..<min(session.stageCount, 8), id: \.self) { i in
+                ForEach(0..<min(max(0, session.stageCount), 8), id: \.self) { i in
                     Circle()
                         .fill(settings.appTheme.color.opacity(0.35 + Double(i) / Double(max(1, session.stageCount - 1)) * 0.55))
                         .frame(width: 7, height: 7)

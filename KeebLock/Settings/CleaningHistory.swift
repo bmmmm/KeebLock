@@ -41,6 +41,7 @@ final class CleaningHistory: ObservableObject {
 
     private let defaults: UserDefaults
     private let storageKey = "cleaningHistory"
+    private var archiveKey: String { "\(storageKey).corrupt" }
     private let maxKeep = 100
 
     /// `defaults` is injectable so tests can exercise the corrupt-blob
@@ -70,6 +71,7 @@ final class CleaningHistory: ObservableObject {
     func clear() {
         sessions = []
         save()
+        defaults.removeObject(forKey: archiveKey)
     }
 
     var lastWipe: Date? { sessions.first?.startedAt }
@@ -85,7 +87,6 @@ final class CleaningHistory: ObservableObject {
             // user-supplied script) can salvage them, then start fresh.
             // Overwriting the same key keeps at most one archive, so a
             // repeatedly-failing load can't bloat the prefs plist.
-            let archiveKey = "\(storageKey).corrupt"
             defaults.set(data, forKey: archiveKey)
             defaults.removeObject(forKey: storageKey)
             DebugLog.log("CleaningHistory: decode failed (\(error.localizedDescription)) — archived bad blob to \(archiveKey), starting fresh")
