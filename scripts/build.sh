@@ -97,7 +97,7 @@ if [ "$FILTER" = "1" ]; then
     # without saying anything about this project (the first only appears when
     # CoreSimulator is older than Xcode). It matches the exact messages, not the
     # tool names, so a real error from either tool still gets through.
-    filtered="$(grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)|TEST (SUCCEEDED|FAILED)|recorded an issue|(Test|Suite) .* failed after|Test run with [0-9]+ tests?|Test case .* failed|^Undefined symbols|, referenced from:|^duplicate symbol|^ld: " "$LOG" \
+    filtered="$(grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)|TEST (SUCCEEDED|FAILED)|ANALYZE (SUCCEEDED|FAILED)|recorded an issue|(Test|Suite) .* failed after|Test run with [0-9]+ tests?|Test case .* failed|^Undefined symbols|, referenced from:|^duplicate symbol|^ld: " "$LOG" \
         | grep -vE "sharedServiceContextForDeveloperDir:error:\] returned nil|warning: Metadata extraction skipped, no AppIntents\.framework")"
     if [ "$status" -eq 0 ]; then
         [ -n "$filtered" ] && printf '%s\n' "$filtered" | tail -40
