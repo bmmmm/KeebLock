@@ -319,15 +319,18 @@ def _entry(word, summary="old"):
     return {"theme": "t", "summary": summary, "did_you_know": [f"{word} dyk"]}
 
 
+LICENCE = {"license_name": "CC BY-SA 4.0"}
+
+
 def _fetch_ok(word, force):
-    return {"summary": "new"}
+    return {"summary": "new", "image_attribution": LICENCE}
 
 
 def _fetch_giving_up_on(bad_word, outcome):
     """Like the real fetch_word: the image is gone by the time it gives up."""
     def fetch(word, force):
         if word != bad_word:
-            return {"summary": "new"}
+            return _fetch_ok(word, force)
         (fcd.IMAGES_DIR / f"{word}.jpg").unlink(missing_ok=True)
         if outcome is None:
             return None
@@ -339,7 +342,10 @@ def test_force_only_keeps_the_other_entries(monkeypatch, tmp_path):
     _setup_main(monkeypatch, tmp_path, _fetch_ok)
     status, manifest = _run_main(monkeypatch, tmp_path, "--force", "--only", "etna")
     assert status == 0
-    assert manifest["data"] == {"etna": _entry("etna", "new"), "fuego": _entry("fuego")}
+    assert manifest["data"] == {
+        "etna": {**_entry("etna", "new"), "image_attribution": LICENCE},
+        "fuego": _entry("fuego"),
+    }
 
 
 def test_force_refetches_every_entry(monkeypatch, tmp_path):
@@ -384,7 +390,41 @@ def test_failed_licence_lookup_keeps_the_recorded_licence(monkeypatch, tmp_path,
     # Nothing recorded, nothing to lose: these take the new data.
     assert manifest["data"]["fuego"]["summary"] == "new"
     assert manifest["data"]["hekla"]["summary"] == "new"
-    assert "re-run for: etna\n" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "re-run for: etna\n" in err
+    assert "without licence data, re-run for: fuego,hekla\n" in err
+
+
+def test_new_word_without_licence_is_kept_but_fails_the_run(monkeypatch, tmp_path, capsys):
+    _setup_main(monkeypatch, tmp_path, _fetch_without_licence)
+    status, manifest = _run_main(monkeypatch, tmp_path, "--only", "hekla")
+    assert status == 1
+    assert manifest["data"]["hekla"]["summary"] == "new"
+    assert "without licence data, re-run for: hekla\n" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("found, expected", [(None, 1), ({"license_name": "CC0"}, 0)])
+def test_licence_backfill_decides_the_exit_code(monkeypatch, tmp_path, found, expected):
+    _setup_main(monkeypatch, tmp_path, _fetch_ok)
+    monkeypatch.setattr(fcd, "fetch_attribution_only", lambda url: found)
+    status, manifest = _run_main(monkeypatch, tmp_path, "--only", "etna")
+    assert status == expected
+    assert manifest["data"]["etna"].get("image_attribution") == found
+
+
+def test_interrupted_write_leaves_the_manifest_intact(monkeypatch, tmp_path):
+    _setup_main(monkeypatch, tmp_path, _fetch_ok)
+    before = (tmp_path / "codeword_data.json").read_text()
+
+    def interrupted(self, text, **kwargs):
+        self.write_bytes(text[:10].encode())
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(fcd.Path, "write_text", interrupted)
+    monkeypatch.setattr(sys, "argv", ["fetch", "--force"])
+    with pytest.raises(KeyboardInterrupt):
+        fcd.main()
+    assert (tmp_path / "codeword_data.json").read_text() == before
 
 
 def test_new_licence_replaces_the_recorded_one(monkeypatch, tmp_path):

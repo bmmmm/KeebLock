@@ -35,7 +35,7 @@ import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
 
-USER_AGENT = "KeebLock-DataFetch/1.0 (open-source app; contact: hi@brtsz.de)"
+USER_AGENT = "KeebLock-DataFetch/1.0 (open-source app)"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RESOURCES_DIR = REPO_ROOT / "KeebLock" / "Resources"
 IMAGES_DIR = RESOURCES_DIR / "CodewordImages"
@@ -585,6 +585,7 @@ def main() -> int:
     data: dict[str, dict] = {}
     unavailable: list[str] = []
     failed: list[str] = []
+    unlicensed: list[str] = []
 
     # The Did-You-Know corpus is agent-authored, not fetched. fetch_word()
     # only rebuilds Wikipedia-derived fields, so without this a --force run
@@ -625,6 +626,7 @@ def main() -> int:
                     existing["image_attribution"] = attribution
                     print(f"  [{word}] attribution backfilled", flush=True)
                 else:
+                    unlicensed.append(word)
                     print(f"  [{word}] attribution still unavailable", flush=True)
                 time.sleep(0.2)
                 continue
@@ -635,8 +637,8 @@ def main() -> int:
                           if existing is not None and image_target.exists() else None)
             try:
                 entry = fetch_word(word, force=args.force)
-                # fetch_word() tolerates a failed licence lookup. Good enough
-                # for a new word, but it must not erase a recorded licence.
+                # fetch_word() tolerates a failed licence lookup. A new word is
+                # kept and reported, but a recorded licence must not be erased.
                 if (entry is not None and not entry.get("image_attribution")
                         and (existing or {}).get("image_attribution")):
                     image_target.unlink(missing_ok=True)
@@ -668,6 +670,8 @@ def main() -> int:
                 if prev_dyk.get(word):
                     entry["did_you_know"] = prev_dyk[word]
                 data[word] = entry
+                if not entry.get("image_attribution"):
+                    unlicensed.append(word)
                 if word in unavailable:
                     unavailable.remove(word)
             time.sleep(0.2)  # be polite to Wikipedia
@@ -690,7 +694,11 @@ def main() -> int:
         "data": dict(sorted(data.items())),
         "unavailable": sorted(set(unavailable)),
     }
-    MANIFEST_PATH.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+    # Swap in the finished file: an interrupted write must not truncate the
+    # manifest, which also holds the hand-authored did_you_know texts.
+    tmp_path = MANIFEST_PATH.with_name(MANIFEST_PATH.name + ".tmp")
+    tmp_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp_path, MANIFEST_PATH)
 
     print(f"\n=== Done ===")
     print(f"  Available:    {len(data)}")
@@ -700,8 +708,10 @@ def main() -> int:
     if failed:
         print(f"error: {len(failed)} word(s) failed to fetch, re-run for: {','.join(failed)}",
               file=sys.stderr)
-        return 1
-    return 0
+    if unlicensed:
+        print(f"error: {len(unlicensed)} word(s) have an image without licence data, "
+              f"re-run for: {','.join(unlicensed)}", file=sys.stderr)
+    return 1 if failed or unlicensed else 0
 
 
 if __name__ == "__main__":
