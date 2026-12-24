@@ -136,6 +136,7 @@ final class LockController {
     // even though no view reads them — pure cost, no benefit.
     @ObservationIgnored var eventTap: CFMachPort?
     @ObservationIgnored var runLoopSource: CFRunLoopSource?
+    @ObservationIgnored var keyMonitor: Any?
     @ObservationIgnored var matcher = CodewordMatcher(target: "")
     @ObservationIgnored var unlockTimer: Timer?
     /// Drives the displayTick at the screen's native refresh rate so view
@@ -368,6 +369,7 @@ final class LockController {
         soundPlayer.warmUp()
         installSpaceObserver()
         installScreenObserver()
+        installKeyMonitor()
         DebugLog.log("startLock: codewordLen=\(effectiveCodeword.count) durationMin=\(durationMinutes) tap=ok observer=ok")
         windowManager.show(
             controller: self,
@@ -434,6 +436,8 @@ final class LockController {
         PerfMetrics.shared.recordMainHop()
         DispatchQueue.main.async {
             self.windowManager.hide()
+            // Not above: this stopLock may be running inside the monitor.
+            self.removeKeyMonitor()
             self.isLocked = false
             self.isStopping = false
         }

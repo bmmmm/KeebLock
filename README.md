@@ -191,14 +191,13 @@ mouse buttons, scroll, swipes, pinch, rotate), and a Wikipedia-derived
 ## Known limitations
 
 Two inherent macOS behaviours that KeebLock cannot fix at the app layer.
-Neither ever traps you — `⌘⌥Esc` reaches the system directly in both cases.
 
-- **Secure-input bypass.** If another process holds secure event input
-  (typically a focused password field) when the lock arms, keyboard events
-  never reach a session-level event tap: keystrokes are neither swallowed
-  nor counted toward the codeword until focus leaves the secure field. If
-  the lock seems keyboard-inert right after starting, click away from any
-  password prompt.
+- **Secure-input bypass.** While any process holds secure event input
+  (typically a focused password field), keyboard events never reach a
+  session-level event tap. macOS sends them to the frontmost app instead.
+  During a lock that is KeebLock, which reads them there so the codeword
+  still counts, but it cannot hold back system shortcuts. If another app
+  comes to the front, the keys go there until you click the lock screen.
 - **Tap-timeout leak.** If the app's main thread stalls long enough for
   the WindowServer watchdog to disable the event tap
   (`kCGEventTapDisabledByTimeout`), keystrokes during that brief window

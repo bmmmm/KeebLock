@@ -179,3 +179,24 @@ tap itself, and it re-enabled the tap without looking at the permission.
 **Pass:** the lock closes within about a second of the reset, the alert
 "KeebLock unlocked itself" is in front, and typing works.
 **Fail:** the lock stays up, or keyboard and pointer freeze.
+
+---
+
+## Codeword while another process holds Secure Event Input
+
+**What changed:** Secure Event Input hides key events from the event tap. The
+lock now also reads keys that arrive in KeebLock itself, so the codeword can
+still be typed. The handling is unit-tested; that macOS delivers the keys to
+KeebLock in this state is not.
+
+**Steps:**
+1. In Terminal, run the following. It ends by itself after two minutes:
+   `swift -e 'import Carbon; import Foundation; EnableSecureEventInput(); print("on"); sleep(120)'`
+2. Once it prints `on`, start a lock in KeebLock and type a few letters, then
+   the codeword.
+3. Repeat, and press ⌘⌥Esc instead of the codeword.
+4. Repeat step 2 without the helper running.
+
+**Pass:** the wipe counter goes up by one per key in both cases and the
+codeword unlocks. Note what ⌘⌥Esc does in step 3; macOS may handle it itself.
+**Fail:** the counter stays at zero, or every key counts twice.

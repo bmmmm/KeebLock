@@ -82,6 +82,32 @@ extension LockController {
         runLoopSource = nil
     }
 
+    /// While any process holds Secure Event Input (a stuck password prompt is
+    /// enough), the tap gets no key events. They go to the frontmost app, which
+    /// is KeebLock during a lock, so read them there: otherwise the codeword
+    /// can't be typed. A working tap swallows them first, so nothing is
+    /// counted twice.
+    func installKeyMonitor() {
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
+            guard let self else { return event }
+            return self.handleKeyInApp(event)
+        }
+    }
+
+    /// Returns the event if the app should see it. That includes the time
+    /// after an unlock began: `isLocked` only clears on a later main-queue
+    /// turn, and the dead-tap alert holds that turn back while it needs keys.
+    func handleKeyInApp(_ event: NSEvent) -> NSEvent? {
+        guard isLocked, !isStopping, let cgEvent = event.cgEvent else { return event }
+        _ = handleEvent(type: cgEvent.type, event: cgEvent)
+        return nil
+    }
+
+    func removeKeyMonitor() {
+        if let monitor = keyMonitor { NSEvent.removeMonitor(monitor) }
+        keyMonitor = nil
+    }
+
     /// Called every second while locked. The disable notice arrives through
     /// the tap itself, so a tap that dies without one would leave the user
     /// behind a lock that ignores the codeword.
