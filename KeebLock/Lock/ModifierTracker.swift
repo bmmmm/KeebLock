@@ -19,7 +19,15 @@ struct ModifierTracker {
     static let capsLock: UInt16 = 57
     static let escape: UInt16 = 53
 
+    private static let flag: [UInt16: CGEventFlags] = [
+        54: .maskCommand, 55: .maskCommand, 56: .maskShift, 60: .maskShift,
+        58: .maskAlternate, 61: .maskAlternate, 59: .maskControl, 62: .maskControl,
+        63: .maskSecondaryFn,
+    ]
+
     private(set) var held: Set<UInt16>
+    /// Modifiers with no event since the last interruption.
+    private var unsynced: Set<UInt16> = []
 
     init(held: Set<UInt16> = []) {
         self.held = held
@@ -29,16 +37,28 @@ struct ModifierTracker {
     /// for every flagsChanged, warmup included: skipping a warmup-era press
     /// makes its later release look like a press — a spurious wipe, and worse,
     /// inverted parity for that modifier for the rest of the session.
-    mutating func handle(keycode: UInt16) -> Outcome {
+    /// `flags` are the event's own; they only decide right after an
+    /// interruption, because they can't tell left from right.
+    mutating func handle(keycode: UInt16, flags: CGEventFlags) -> Outcome {
         guard Self.keycodes.contains(keycode) else { return .notAModifier }
         // Caps Lock toggles: macOS emits ONE flagsChanged per physical press
         // (the lock-state change), not a press/release pair. Pairing it
         // classified every second press as a "release" and dropped its wipe.
         // Keep it out of `held` so it can't desync the pairing set.
         if keycode == Self.capsLock { return .press }
+        if unsynced.remove(keycode) != nil, let flag = Self.flag[keycode] {
+            if flags.contains(flag) { held.remove(keycode) } else { held.insert(keycode) }
+        }
         if held.remove(keycode) != nil { return .release }
         held.insert(keycode)
         return .press
+    }
+
+    /// Events may have been missed (the tap was disabled), so the next event
+    /// of each modifier can be either half of a pair. `held` stays as it is:
+    /// a stale entry can only make ⌘⌥Esc easier to trigger.
+    mutating func noteInterruption() {
+        unsynced = Self.keycodes
     }
 
     var commandHeld: Bool { held.contains(54) || held.contains(55) }

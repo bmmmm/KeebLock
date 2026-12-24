@@ -100,6 +100,7 @@ extension LockController {
         guard let tap = eventTap else { return }
         if AccessibilityPermission.isGranted {
             DebugLog.log("tap: disabled by \(reason) — re-enabling")
+            modifiers.noteInterruption()
             CGEvent.tapEnable(tap: tap, enable: true)
             // The call reports no error, so check that it took.
             if CGEvent.tapIsEnabled(tap: tap) { return }
@@ -385,7 +386,7 @@ extension LockController {
             // recognised as a release — only the wipe is suppressed. Releases
             // and the rare non-modifier keycodes that arrive here are ignored.
             let keycode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-            if modifiers.handle(keycode: keycode) == .press, !isInWarmup {
+            if modifiers.handle(keycode: keycode, flags: event.flags) == .press, !isInWarmup {
                 recordWipingKeystroke(keycode: keycode, bucket: .control)
             }
             return nil
