@@ -197,7 +197,8 @@ Two inherent macOS behaviours that KeebLock cannot fix at the app layer.
   session-level event tap. macOS sends them to the frontmost app instead.
   During a lock that is KeebLock, which reads them there so the codeword
   still counts, but it cannot hold back system shortcuts. If another app
-  comes to the front, the keys go there until you click the lock screen.
+  comes to the front, the keys go there; clicking the lock screen makes
+  KeebLock take focus back.
 - **Tap-timeout leak.** If the app's main thread stalls long enough for
   the WindowServer watchdog to disable the event tap
   (`kCGEventTapDisabledByTimeout`), keystrokes during that brief window

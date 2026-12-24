@@ -196,10 +196,14 @@ KeebLock in this state is not.
    the codeword.
 3. Repeat, and press ⌘⌥Esc instead of the codeword.
 4. Repeat step 2 without the helper running.
+5. Focus loss: run `sleep 15; open -a TextEdit` in Terminal, start the helper
+   from step 1 in a second window, then start a lock. After TextEdit has come
+   up behind the lock, click the lock screen and type the codeword.
 
 **Pass:** the wipe counter goes up by one per key in both cases and the
 codeword unlocks. Note what ⌘⌥Esc does in step 3; macOS may handle it itself.
-**Fail:** the counter stays at zero, or every key counts twice.
+**Fail:** the counter stays at zero (in step 5: after the click), or every key
+counts twice.
 
 ---
 

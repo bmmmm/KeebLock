@@ -103,6 +103,19 @@ extension LockController {
         return nil
     }
 
+    /// The tap swallows the click, so AppKit never activates us for it. Without
+    /// this, a password prompt that took focus mid-lock would keep receiving
+    /// the keys that Secure Event Input hides from the tap. Deferred: window
+    /// calls don't belong in the tap callback.
+    private func reclaimFocusIfLost() {
+        guard !NSApp.isActive else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isLocked, !self.isStopping else { return }
+            DebugLog.log("click while another app is active — taking focus back")
+            self.windowManager.takeFocus()
+        }
+    }
+
     func removeKeyMonitor() {
         if let monitor = keyMonitor { NSEvent.removeMonitor(monitor) }
         keyMonitor = nil
@@ -185,6 +198,7 @@ extension LockController {
                 triggerInlineSnapshot()
                 return nil
             }
+            reclaimFocusIfLost()
             if isInWarmup { return nil }
             leftClickCount += 1
             PerfMetrics.shared.recordEvent("mouseL")
