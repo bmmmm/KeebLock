@@ -275,7 +275,7 @@ enum DebugLog {
     }
 
     static func verbosePerfLine(_ enabled: Bool) -> String {
-        "verbose perf:    \(enabled ? "on (event log active)" : "off (no event log)")"
+        "verbose perf:    \(enabled ? "on (event log, cursor-jump snapshots)" : "off (no event log or cursor-jump snapshots)")"
     }
 
     private static func frontmostAppDescription() -> String {
