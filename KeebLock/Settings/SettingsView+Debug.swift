@@ -7,7 +7,7 @@ extension SettingsView {
             Toggle("Enable debug logging", isOn: $settings.debugLoggingEnabled)
 
             if settings.debugLoggingEnabled {
-                Toggle("Verbose perf sampling (callback latency, p99)", isOn: $settings.verbosePerfEnabled)
+                Toggle("Verbose perf event log (recent events in snapshot)", isOn: $settings.verbosePerfEnabled)
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Lock-screen overlay")

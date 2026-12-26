@@ -260,7 +260,7 @@ enum DebugLog {
         lines.append("accessibility:   \(AccessibilityPermission.isGranted ? "granted" : "denied")")
         lines.append("")
         lines.append(contentsOf: PerfMetrics.shared.snapshotLines())
-        lines.append("verbose perf:    \(s.verbosePerfEnabled ? "on (latency sampling active)" : "off (only aggregate counters)")")
+        lines.append(verbosePerfLine(s.verbosePerfEnabled))
         lines.append("")
 
         let events = PerfMetrics.shared.eventLines()
@@ -272,6 +272,10 @@ enum DebugLog {
 
         lines.append("============ end snapshot ============")
         return lines.joined(separator: "\n")
+    }
+
+    static func verbosePerfLine(_ enabled: Bool) -> String {
+        "verbose perf:    \(enabled ? "on (event log active)" : "off (no event log)")"
     }
 
     private static func frontmostAppDescription() -> String {

@@ -444,10 +444,9 @@ final class PerfMetrics: ObservableObject {
     // MARK: - Perf-test snapshot
 
     #if DEBUG
-    /// Structured snapshot for the perf-test harness. Reads the rolling
-    /// latency ring (fills only when verbosePerfEnabled is on, which the
-    /// runner toggles for the test duration) and produces a JSON-ready
-    /// payload with percentiles + a coarse histogram.
+    /// Structured snapshot for the perf-test harness: a JSON-ready payload
+    /// with percentiles + a coarse histogram from the rolling latency rings.
+    /// `recentEvents` is empty unless verbosePerfEnabled was on for the run.
     struct PerfTestSnapshot: Encodable {
         let suite: String
         let mode: String

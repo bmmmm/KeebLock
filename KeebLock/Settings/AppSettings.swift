@@ -171,8 +171,8 @@ final class AppSettings: ObservableObject {
         DebugLog.syncConfig(enabled: debugLoggingEnabled, maxSizeMB: logFileMaxSizeMB)
     }
 
-    /// Gates per-event latency sampling in PerfMetrics. Aggregate counters
-    /// keep running regardless; this only enables the ring-buffer + p99 work.
+    /// Gates the per-event diagnostics: PerfMetrics' recent-event ring and the
+    /// strings built for it. Counters and latency percentiles always run.
     @Published var verbosePerfEnabled: Bool {
         didSet { defaults.set(verbosePerfEnabled, forKey: Keys.verbosePerf) }
     }
