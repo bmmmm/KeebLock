@@ -119,17 +119,7 @@ struct TrailmapView: View {
               last > first else {
             return "—"
         }
-        return formatDuration(Int(last - first))
-    }
-
-    private func formatDuration(_ s: Int) -> String {
-        if s < 60 { return "\(s)s" }
-        let m = s / 60
-        let r = s % 60
-        if m < 60 { return r == 0 ? "\(m) min" : "\(m) min \(r)s" }
-        let h = m / 60
-        let rm = m % 60
-        return rm == 0 ? "\(h) h" : "\(h) h \(rm) min"
+        return DurationText.spelled(Int(last - first))
     }
 
     private var footer: some View {

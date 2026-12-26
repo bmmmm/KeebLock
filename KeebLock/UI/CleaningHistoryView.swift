@@ -100,7 +100,7 @@ struct CleaningHistoryView: View {
             Divider().frame(height: 40)
             statCell(formatNum(totalKeys), label: "Total keys")
             Divider().frame(height: 40)
-            statCell(formatDur(avgDurationSeconds), label: "Avg duration")
+            statCell(DurationText.compact(avgDurationSeconds), label: "Avg duration")
             Divider().frame(height: 40)
             statCell("\(todayCount)", label: "Today")
         }
@@ -466,13 +466,6 @@ struct CleaningHistoryView: View {
         if cal.isDateInToday(date) { return "Today" }
         if cal.isDateInYesterday(date) { return "Yesterday" }
         return Self.dayLabelFormatter.string(from: date)
-    }
-
-    private func formatDur(_ seconds: Int) -> String {
-        let m = seconds / 60
-        let s = seconds % 60
-        if m == 0 { return "\(s)s" }
-        return "\(m)m \(s)s"
     }
 
     private func formatNum(_ n: Int) -> String {

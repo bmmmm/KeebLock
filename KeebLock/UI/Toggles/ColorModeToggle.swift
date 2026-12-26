@@ -77,7 +77,7 @@ struct ColorModeToggle: View {
             showSwatches = false
         } label: {
             ZStack {
-                presetSwatchFill(p)
+                PresetSwatchFill(preset: p, side: 36)
                 if selected {
                     Image(systemName: "checkmark")
                         .font(.caption.weight(.bold))
@@ -94,24 +94,5 @@ struct ColorModeToggle: View {
         }
         .buttonStyle(.plain)
         .help(p.label)
-    }
-
-    @ViewBuilder
-    private func presetSwatchFill(_ p: ColorPreset) -> some View {
-        switch p {
-        case .random:
-            LinearGradient.presetRainbow
-        case .transparent:
-            ZStack {
-                Color.gray.opacity(0.25)
-                Path { path in
-                    path.move(to: .init(x: 0, y: 36))
-                    path.addLine(to: .init(x: 36, y: 0))
-                }
-                .stroke(Color.red, lineWidth: 2)
-            }
-        default:
-            p.swiftUIColor
-        }
     }
 }

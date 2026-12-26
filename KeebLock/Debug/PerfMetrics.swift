@@ -96,7 +96,7 @@ final class PerfMetrics: ObservableObject {
     /// Begin a measurement window for the current lock session.
     func sessionStart() {
         reset()
-        memoryStartMB = Self.currentResidentMB()
+        memoryStartMB = Self.residentMB() ?? 0
         memoryNowMB = memoryStartMB
         sessionStartTicks = mach_absolute_time()
         startRateTimer()
@@ -105,7 +105,7 @@ final class PerfMetrics: ObservableObject {
 
     func sessionStop() {
         stopRateTimer()
-        memoryNowMB = Self.currentResidentMB()
+        memoryNowMB = Self.residentMB() ?? 0
         tickSeq &+= 1
     }
 
@@ -249,7 +249,7 @@ final class PerfMetrics: ObservableObject {
         mouseEventBucket = 0
         wipeBucket = 0
         mainHopBucket = 0
-        memoryNowMB = Self.currentResidentMB()
+        memoryNowMB = Self.residentMB() ?? 0
         // 99th percentile from each rolling window. Sorting 1024 UInt64s is
         // ~10 µs — fine at 1 Hz, even when we now do it three times.
         latency.refreshP99()
@@ -279,7 +279,7 @@ final class PerfMetrics: ObservableObject {
 
     // MARK: - Memory
 
-    private static func currentResidentMB() -> Double {
+    static func residentMB() -> Double? {
         var info = mach_task_basic_info()
         var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<integer_t>.size)
         let kerr = withUnsafeMutablePointer(to: &info) {
@@ -287,7 +287,7 @@ final class PerfMetrics: ObservableObject {
                 task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
             }
         }
-        guard kerr == KERN_SUCCESS else { return 0 }
+        guard kerr == KERN_SUCCESS else { return nil }
         return Double(info.resident_size) / 1024 / 1024
     }
 

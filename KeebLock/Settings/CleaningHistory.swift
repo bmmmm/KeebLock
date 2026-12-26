@@ -26,12 +26,7 @@ struct CleaningSession: Codable, Identifiable {
     // ignores unknown keys by default, so old data still loads — the next
     // save() drops the field for good. No explicit migration required.
 
-    var durationString: String {
-        let m = durationSeconds / 60
-        let s = durationSeconds % 60
-        if m == 0 { return "\(s)s" }
-        return "\(m)m \(s)s"
-    }
+    var durationString: String { DurationText.compact(durationSeconds) }
 }
 
 final class CleaningHistory: ObservableObject {

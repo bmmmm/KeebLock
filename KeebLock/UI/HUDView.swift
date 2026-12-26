@@ -144,15 +144,11 @@ private struct HUDStatsRow: View {
             if settings.autoUnlockEnabled {
                 HUDStat(
                     label: controller.isPaused ? "Paused" : "Auto-unlock in",
-                    value: formatTime(controller.remainingSeconds)
+                    value: DurationText.clock(controller.remainingSeconds)
                 )
             }
         }
         .padding(.top, 4)
-    }
-
-    private func formatTime(_ seconds: Int) -> String {
-        String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 }
 

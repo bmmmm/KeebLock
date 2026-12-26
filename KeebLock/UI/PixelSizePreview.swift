@@ -63,7 +63,7 @@ struct PixelSizePreview: View {
     }
 
     private var caption: some View {
-        Text("\(cellsX) × \(cellsY) cells per stage on a 16:9 screen · ~\(formatETA(etaSeconds)) at 5 keys/s")
+        Text("\(cellsX) × \(cellsY) cells per stage on a 16:9 screen · ~\(DurationText.spelled(etaSeconds)) at 5 keys/s")
             .font(.caption)
             .foregroundStyle(.secondary)
     }
@@ -78,15 +78,5 @@ struct PixelSizePreview: View {
         default:
             return preset.swiftUIColor
         }
-    }
-
-    private func formatETA(_ s: Int) -> String {
-        if s < 60 { return "\(s)s" }
-        let m = s / 60
-        let r = s % 60
-        if m < 60 { return r == 0 ? "\(m) min" : "\(m) min \(r)s" }
-        let h = m / 60
-        let rm = m % 60
-        return rm == 0 ? "\(h) h" : "\(h) h \(rm) min"
     }
 }

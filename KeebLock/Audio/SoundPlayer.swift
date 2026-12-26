@@ -151,45 +151,12 @@ final class SoundPlayer {
         guard let bookmark else { return }
         customBookmark = bookmark
 
-        var stale = false
-        let url: URL
-        do {
-            url = try URL(
-                resolvingBookmarkData: bookmark,
-                options: [.withSecurityScope],
-                relativeTo: nil,
-                bookmarkDataIsStale: &stale
-            )
-        } catch {
-            DebugLog.log("SoundPlayer: bookmark resolution failed: \(error.localizedDescription)")
-            return
-        }
-
-        // A stale bookmark may resolve to a moved or replaced file. Bail —
-        // re-picking the file in Settings forces a fresh bookmark and is
-        // safer than silently playing whatever happens to live at the path
-        // the OS guessed.
-        if stale {
-            DebugLog.log("SoundPlayer: bookmark stale for \(url.lastPathComponent) — discarding; user must re-pick the file")
-            return
-        }
-        guard url.startAccessingSecurityScopedResource() else {
-            DebugLog.log("SoundPlayer: could not access security-scoped resource")
-            return
-        }
-        do {
-            let p = try AVAudioPlayer(contentsOf: url)
-            p.prepareToPlay()
-            p.volume = nodeVolume
-            customPlayer = p
-            // Scope held until next setCustomFile() / deinit — matches the
-            // lifetime of the AVAudioPlayer's open file.
-            customScopedURL = url
-            DebugLog.log("SoundPlayer: loaded custom file \(url.lastPathComponent) duration=\(p.duration)s")
-        } catch {
-            url.stopAccessingSecurityScopedResource()
-            DebugLog.log("SoundPlayer: failed to load custom file: \(error.localizedDescription)")
-        }
+        guard let (p, url) = openCustomPlayer(bookmark: bookmark) else { return }
+        customPlayer = p
+        // Scope held until next setCustomFile() / deinit — matches the
+        // lifetime of the AVAudioPlayer's open file.
+        customScopedURL = url
+        DebugLog.log("SoundPlayer: loaded custom file \(url.lastPathComponent) duration=\(p.duration)s")
     }
 
     // Called from the CGEventTap callback on the Main thread.
@@ -299,10 +266,26 @@ final class SoundPlayer {
             self.audioQueue.async { [weak self] in self?.playSynthClick() }
         }
 
-        guard let bookmark = customBookmark else {
+        guard let bookmark = customBookmark,
+              let (p, url) = openCustomPlayer(bookmark: bookmark) else {
             fallbackToSynth()
             return
         }
+        if p.play() {
+            customPlayer = p
+            customScopedURL = url
+            DebugLog.log("SoundPlayer: customPlayer recovered after re-resolve")
+        } else {
+            url.stopAccessingSecurityScopedResource()
+            DebugLog.log("SoundPlayer: customPlayer recovered but play() failed — falling back to synth")
+            fallbackToSynth()
+        }
+    }
+
+    /// Resolves the security-scoped bookmark and opens a prepared player at the
+    /// current volume, or logs why not. On success the scope of `url` is open
+    /// and the caller owns closing it.
+    private func openCustomPlayer(bookmark: Data) -> (player: AVAudioPlayer, url: URL)? {
         var stale = false
         let url: URL
         do {
@@ -313,37 +296,30 @@ final class SoundPlayer {
                 bookmarkDataIsStale: &stale
             )
         } catch {
-            DebugLog.log("SoundPlayer: re-resolve failed: \(error.localizedDescription) — falling back to synth")
-            fallbackToSynth()
-            return
+            DebugLog.log("SoundPlayer: bookmark resolution failed: \(error.localizedDescription)")
+            return nil
         }
+        // A stale bookmark may resolve to a moved or replaced file. Bail —
+        // re-picking the file in Settings forces a fresh bookmark and is
+        // safer than silently playing whatever happens to live at the path
+        // the OS guessed.
         if stale {
-            DebugLog.log("SoundPlayer: re-resolved bookmark is stale — falling back to synth; user must re-pick")
-            fallbackToSynth()
-            return
+            DebugLog.log("SoundPlayer: bookmark stale for \(url.lastPathComponent) — discarding; user must re-pick the file")
+            return nil
         }
         guard url.startAccessingSecurityScopedResource() else {
-            DebugLog.log("SoundPlayer: re-resolved URL not accessible — falling back to synth")
-            fallbackToSynth()
-            return
+            DebugLog.log("SoundPlayer: could not access security-scoped resource")
+            return nil
         }
         do {
             let p = try AVAudioPlayer(contentsOf: url)
             p.prepareToPlay()
             p.volume = nodeVolume
-            if p.play() {
-                customPlayer = p
-                customScopedURL = url
-                DebugLog.log("SoundPlayer: customPlayer recovered after re-resolve")
-            } else {
-                url.stopAccessingSecurityScopedResource()
-                DebugLog.log("SoundPlayer: customPlayer recovered but play() failed — falling back to synth")
-                fallbackToSynth()
-            }
+            return (p, url)
         } catch {
             url.stopAccessingSecurityScopedResource()
-            DebugLog.log("SoundPlayer: AVAudioPlayer re-init failed: \(error.localizedDescription) — falling back to synth")
-            fallbackToSynth()
+            DebugLog.log("SoundPlayer: failed to load custom file: \(error.localizedDescription)")
+            return nil
         }
     }
 

@@ -228,7 +228,7 @@ enum DebugLog {
         let c = LockController.shared
         lines.append("------ Lock state ------")
         lines.append("locked:          \(c.isLocked ? "true" : "false")\(c.isPaused ? " (paused)" : "")")
-        lines.append("auto-unlock:     \(c.totalSeconds > 0 ? "\(formatTime(c.remainingSeconds)) / \(formatTime(c.totalSeconds))" : "—")")
+        lines.append("auto-unlock:     \(c.totalSeconds > 0 ? "\(DurationText.clock(c.remainingSeconds)) / \(DurationText.clock(c.totalSeconds))" : "—")")
         lines.append("windows:         \(c.lockWindowCount) (level=screenSaver, stationary, canJoinAllSpaces)")
         lines.append("event tap:       \(c.eventTapInstalled ? "active (cgSession, headInsert)" : "inactive")")
         lines.append("space observer:  \(c.spaceObserverInstalled ? "active" : "inactive")")
@@ -284,10 +284,6 @@ enum DebugLog {
         return "\(name) (\(app.bundleIdentifier ?? "?"))"
     }
 
-    private static func formatTime(_ seconds: Int) -> String {
-        String(format: "%d:%02d", seconds / 60, seconds % 60)
-    }
-
     // MARK: - Helpers
 
     /// `arm64` / `x86_64` / `?`. Public so panel views can reuse it instead
@@ -301,15 +297,7 @@ enum DebugLog {
     }
 
     private static func memoryReport() -> String {
-        var info = mach_task_basic_info()
-        var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<integer_t>.size)
-        let kerr = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
-            }
-        }
-        guard kerr == KERN_SUCCESS else { return "?" }
-        let mb = Double(info.resident_size) / 1024 / 1024
+        guard let mb = PerfMetrics.residentMB() else { return "?" }
         return String(format: "%.1f MB resident", mb)
     }
 

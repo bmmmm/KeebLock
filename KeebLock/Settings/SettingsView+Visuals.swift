@@ -73,7 +73,7 @@ extension SettingsView {
     func presetSwatch(_ preset: ColorPreset, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ZStack {
-                presetSwatchFill(preset)
+                PresetSwatchFill(preset: preset, side: 28)
                 if isSelected {
                     Image(systemName: "checkmark")
                         .font(scaled(13, .bold))
@@ -90,24 +90,5 @@ extension SettingsView {
         }
         .buttonStyle(.plain)
         .help(preset.label)
-    }
-
-    @ViewBuilder
-    func presetSwatchFill(_ preset: ColorPreset) -> some View {
-        switch preset {
-        case .random:
-            LinearGradient.presetRainbow
-        case .transparent:
-            ZStack {
-                Color.gray.opacity(0.25)
-                Path { p in
-                    p.move(to: .init(x: 0, y: 28))
-                    p.addLine(to: .init(x: 28, y: 0))
-                }
-                .stroke(Color.red, lineWidth: 2)
-            }
-        default:
-            preset.swiftUIColor
-        }
     }
 }
