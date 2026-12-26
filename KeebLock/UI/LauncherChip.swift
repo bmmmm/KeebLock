@@ -1,12 +1,7 @@
 import SwiftUI
 
-/// Shared launcher "vibes" card. The four launcher toggles (Game/Sound, Effect,
-/// Color, Wipe) copy-pasted this exact body — height 84, a continuous rounded
-/// rect with a tinted fill + drop shadow when active, a centred icon-over-label
-/// stack — and had already drifted (WipeModeToggle was missing the inactive
-/// `scaleEffect`, and its activate spring was 0.22/0.55 vs the others'
-/// 0.28/0.58). Each toggle now supplies only its icon, label, tint, and action;
-/// the chrome lives here once.
+/// Shared chrome of the launcher "vibes" cards (Game/Sound, Effect, Color,
+/// Wipe): each toggle supplies only its icon, label, tint, and action.
 ///
 /// `isActive` drives the fill (tint vs subtle surface), the white-vs-secondary
 /// foreground, and the 0.96 rest-scale. Always-on cards (Wipe — wiping has no
@@ -23,7 +18,7 @@ struct LauncherChip<Icon: View>: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: Space.sm) {
+            VStack(spacing: 8) {
                 icon()
                 Text(label)
                     .font(.caption.weight(.bold))
