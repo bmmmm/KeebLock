@@ -66,7 +66,7 @@ struct CleaningHistoryTests {
             let history = CleaningHistory(defaults: d)
             #expect(history.sessions.isEmpty)
             #expect(history.lastWipe == nil)
-            // No sessions -> no migration re-save; storage stays untouched.
+            // Nothing stored -> no migration re-save; storage stays untouched.
             #expect(d.data(forKey: "cleaningHistory") == nil)
         }
     }
@@ -92,11 +92,28 @@ struct CleaningHistoryTests {
             #expect(history.sessions.first?.keystrokeCount == 42)
             #expect(history.sessions.first?.stageCount == 2)
 
-            // ...and the one-time re-save scrubbed it from disk.
+            // ...and the re-save scrubbed it from disk.
             let persisted = d.data(forKey: "cleaningHistory").map { String(decoding: $0, as: UTF8.self) } ?? ""
             #expect(!persisted.isEmpty)
             #expect(!persisted.contains("legacy-secret"))
             #expect(!persisted.contains("codeword"))
+        }
+    }
+
+    @Test func currentBlobIsNotRewrittenOnInit() {
+        withDefaults { d in
+            // Spacing and key order the encoder would never produce, so any
+            // re-save shows up as changed bytes.
+            let blob = Data("""
+            [ { "stageCount": 1, "keystrokeCount": 7, "durationSeconds": 60, \
+            "startedAt": 700000000, "id": "00000000-0000-0000-0000-000000000001" } ]
+            """.utf8)
+            d.set(blob, forKey: "cleaningHistory")
+
+            let history = CleaningHistory(defaults: d)
+
+            #expect(history.sessions.first?.keystrokeCount == 7)
+            #expect(d.data(forKey: "cleaningHistory") == blob)
         }
     }
 

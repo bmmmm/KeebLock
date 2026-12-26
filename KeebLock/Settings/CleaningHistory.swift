@@ -50,11 +50,9 @@ final class CleaningHistory: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         load()
-        // One-time migration: re-encode and overwrite so any legacy `codeword`
-        // field still embedded in the persisted JSON blob is dropped on disk
-        // (not just at decode time). Cheap (one JSON encode, max 100 records),
-        // no-op when nothing's stored.
-        if !sessions.isEmpty {
+        // Old blobs still carry the unlock `codeword` of each session. Decoding
+        // ignores it, but it must not stay on disk, so rewrite such a blob.
+        if defaults.data(forKey: storageKey)?.range(of: Data("\"codeword\"".utf8)) != nil {
             save()
         }
     }
