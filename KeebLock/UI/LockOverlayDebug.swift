@@ -123,10 +123,10 @@ struct LockOverlayDebug: View {
 
     private var bottomStrip: some View {
         HStack(spacing: 18) {
-            field("CB-AVG",  fmtUs(perf.eventCallbackAvgNs))
-            field("CB-MAX",  fmtUs(perf.eventCallbackMaxNs))
-            field("CB-P99",  fmtUs(perf.eventCallbackP99Ns))
-            field("SAMPLES", "\(perf.eventCallbackSamples)", dim: perf.eventCallbackSamples == 0)
+            field("CB-AVG",  fmtUs(perf.latency.avgNs))
+            field("CB-MAX",  fmtUs(perf.latency.maxNs))
+            field("CB-P99",  fmtUs(perf.latency.p99Ns))
+            field("SAMPLES", "\(perf.latency.samples)", dim: perf.latency.samples == 0)
             divider
             field("EVT/s",   "\(perf.eventTapEventsPerSec)")
             field("WIPE/s",  "\(perf.wipeCallsPerSec)")

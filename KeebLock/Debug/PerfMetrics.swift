@@ -9,60 +9,30 @@ import Foundation
 // MainActor-isolated to match the project default; hot-path bumps are cheap
 // integer mutations on the same actor that drives the event tap callback.
 //
-// Toggle: AppSettings.shared.verbosePerfEnabled now gates only the
-// per-event STRING work (recordEvent / event ring). Callback-latency
-// sampling + percentile rings run unconditionally — they cost ~10 ns
-// each and we want production-truth percentiles without flipping a
-// debug toggle that itself inflates the numbers.
+// AppSettings.shared.verbosePerfEnabled gates only the per-event STRING work
+// (recordEvent / event ring). Callback-latency sampling and percentile rings
+// run unconditionally: they cost ~10 ns each, and percentiles must not depend
+// on a debug toggle that itself inflates the numbers.
 @MainActor
 final class PerfMetrics: ObservableObject {
     static let shared = PerfMetrics()
 
     /// Bumps once per 1 Hz rate-timer tick (and on sessionStart/Stop) so
     /// SwiftUI views observing PerfMetrics refresh at 1 Hz instead of
-    /// per-event. Every other field is a plain `var` — they're read
-    /// on-demand from inside body(), but their MUTATIONS no longer fire
-    /// objectWillChange publishes. Pre-this-change, recordCallback was
-    /// publishing 3 times per event (Avg/Max/Samples) directly from the
-    /// CGEventTap callback; when LockOverlayDebug or DebugInfoPanel
-    /// happened to be in the middle of a body() evaluation, the publish
-    /// landed *during* a view update and SwiftUI logged "Publishing
-    /// changes from within view updates is not allowed, this will cause
-    /// undefined behavior." × dozens, plus made the event-tap latency
-    /// max balloon to ~18 ms because the callback was racing the view
-    /// update phase. 1 Hz refresh on the readouts is more than enough.
+    /// per-event. Every other field stays a plain `var`, read on demand from
+    /// inside body(): publishing from the CGEventTap callback can land during a
+    /// view update ("Publishing changes from within view updates is not
+    /// allowed") and lets the callback race the update phase.
     @Published private(set) var tickSeq: Int = 0
 
     // MARK: - Event-tap callback latency (ns) — plain, refreshed at 1 Hz
-    private(set) var eventCallbackMaxNs: UInt64 = 0
-    /// Derived lazily from `eventCallbackTotalNs` / `eventCallbackSamples` at
-    /// read time — no per-event division on the tap-callback hot path.
-    var eventCallbackAvgNs: UInt64 {
-        eventCallbackSamples > 0 ? eventCallbackTotalNs / UInt64(eventCallbackSamples) : 0
-    }
-    private(set) var eventCallbackP99Ns: UInt64 = 0
-    private(set) var eventCallbackSamples: Int = 0
-
-    // MARK: - Per-type latency split (key vs mouse)
-    // Filled in lockstep with the combined stats above on every callback
-    // (always-on since Training 3, 2026-05-20). Lets us see whether mouse
-    // callback latency degrades during keyDown bursts — the proxy metric
-    // for "MainActor saturation under mixed load" (hypothesis A for the
-    // cursor-flicker symptom).
-    private(set) var keyCallbackMaxNs: UInt64 = 0
-    /// Same lazy-derivation as `eventCallbackAvgNs`.
-    var keyCallbackAvgNs: UInt64 {
-        keyCallbackSamples > 0 ? keyCallbackTotalNs / UInt64(keyCallbackSamples) : 0
-    }
-    private(set) var keyCallbackP99Ns: UInt64 = 0
-    private(set) var keyCallbackSamples: Int = 0
-    private(set) var mouseCallbackMaxNs: UInt64 = 0
-    /// Same lazy-derivation as `eventCallbackAvgNs`.
-    var mouseCallbackAvgNs: UInt64 {
-        mouseCallbackSamples > 0 ? mouseCallbackTotalNs / UInt64(mouseCallbackSamples) : 0
-    }
-    private(set) var mouseCallbackP99Ns: UInt64 = 0
-    private(set) var mouseCallbackSamples: Int = 0
+    private(set) var latency = LatencyTrack()
+    // Per-type split, fed in lockstep with the combined track. Shows whether
+    // mouse callback latency degrades during keyDown bursts (MainActor
+    // saturation under mixed load). Separate rings also keep mouseMoved at
+    // 60 Hz from pushing keyDown samples out of the combined window.
+    private(set) var keyLatency = LatencyTrack()
+    private(set) var mouseLatency = LatencyTrack()
 
     // MARK: - Per-second rates (sliding 1 s bucket)
     private(set) var eventTapEventsPerSec: Int = 0
@@ -94,29 +64,6 @@ final class PerfMetrics: ObservableObject {
     var memoryDeltaMB: Double { memoryNowMB - memoryStartMB }
 
     // MARK: - Internal sampling state
-
-    private var latencyRing: [UInt64] = []
-    private let latencyRingCapacity = 1024
-    private var latencyRingHead = 0
-    /// Cumulative ns over the session, used to derive eventCallbackAvgNs as
-    /// `total / samples`. Replaces an earlier Welford-style streaming
-    /// average — that one used `&+` / `&-` on UInt64, so any sample below
-    /// the running mean wrapped the diff into the 10^19 range and yielded
-    /// avg readings of ~5 days. Cumulative-sum overflow only matters above
-    /// 5×10^14 ns of total latency (~5 days at 1 µs/sample); a lock session
-    /// won't get there.
-    private var eventCallbackTotalNs: UInt64 = 0
-
-    // Per-type ring buffers — same capacity as the combined ring so each
-    // can independently produce a p99. Keeping them separate also means
-    // mouseMoved at 60 Hz can't push keyDown samples out of the combined
-    // window during a mousekeymix run.
-    private var keyLatencyRing: [UInt64] = []
-    private var keyLatencyRingHead = 0
-    private var keyCallbackTotalNs: UInt64 = 0
-    private var mouseLatencyRing: [UInt64] = []
-    private var mouseLatencyRingHead = 0
-    private var mouseCallbackTotalNs: UInt64 = 0
 
     private var eventBucket = 0
     private var mouseEventBucket = 0
@@ -165,25 +112,9 @@ final class PerfMetrics: ObservableObject {
     /// Discard all samples; called at session start so figures shown in
     /// Settings always reflect the current run.
     func reset() {
-        eventCallbackMaxNs = 0
-        eventCallbackP99Ns = 0
-        eventCallbackSamples = 0
-        eventCallbackTotalNs = 0
-        latencyRing.removeAll(keepingCapacity: true)
-        latencyRingHead = 0
-
-        keyCallbackMaxNs = 0
-        keyCallbackP99Ns = 0
-        keyCallbackSamples = 0
-        keyCallbackTotalNs = 0
-        keyLatencyRing.removeAll(keepingCapacity: true)
-        keyLatencyRingHead = 0
-        mouseCallbackMaxNs = 0
-        mouseCallbackP99Ns = 0
-        mouseCallbackSamples = 0
-        mouseCallbackTotalNs = 0
-        mouseLatencyRing.removeAll(keepingCapacity: true)
-        mouseLatencyRingHead = 0
+        latency.reset()
+        keyLatency.reset()
+        mouseLatency.reset()
 
         eventTapEventsPerSec = 0
         mouseEventsPerSec = 0
@@ -242,59 +173,16 @@ final class PerfMetrics: ObservableObject {
         if Self.isMouseType(type) { mouseEventBucket &+= 1 }
         let ns = Self.ticksToNs(machTicks)
 
-        // Latency sampling runs UNCONDITIONALLY — the ring updates are
-        // ~10 ns each (single Int compare + array slot write), small
-        // enough that they don't bias the measurement they record. The
-        // verbose-perf gate sits lower, around the string-allocating
-        // `recordEvent` path; that's where the real overhead lives.
-        // Always-on percentiles let us audit Release-mode latency
-        // without flipping a debug toggle that itself inflates the
-        // numbers (the original chicken-and-egg of Training 3).
+        // Unconditional: see the header note on verbosePerfEnabled.
+        latency.record(ns)
 
-        // Combined stats — unchanged for downstream consumers that still
-        // read the aggregated avg/max/p99.
-        eventCallbackSamples &+= 1
-        if ns > eventCallbackMaxNs { eventCallbackMaxNs = ns }
-        eventCallbackTotalNs &+= ns
-        if latencyRing.count < latencyRingCapacity {
-            latencyRing.append(ns)
-        } else {
-            latencyRing[latencyRingHead] = ns
-            latencyRingHead = (latencyRingHead &+ 1) % latencyRingCapacity
-        }
-
-        // Per-type split. Gestures, NX_SYSDEFINED, and tap-disabled events
-        // intentionally feed only the combined ring — their latency
-        // characteristics differ enough that mixing them into the
-        // mouse/key buckets would muddy the proxy metric.
+        // Gestures, NX_SYSDEFINED and tap-disabled events feed only the
+        // combined track — their latency characteristics differ enough that
+        // mixing them into the mouse/key buckets would muddy the split.
         if Self.isKeyType(type) {
-            recordKeyLatency(ns: ns)
+            keyLatency.record(ns)
         } else if Self.isMouseType(type) {
-            recordMouseLatency(ns: ns)
-        }
-    }
-
-    private func recordKeyLatency(ns: UInt64) {
-        keyCallbackSamples &+= 1
-        if ns > keyCallbackMaxNs { keyCallbackMaxNs = ns }
-        keyCallbackTotalNs &+= ns
-        if keyLatencyRing.count < latencyRingCapacity {
-            keyLatencyRing.append(ns)
-        } else {
-            keyLatencyRing[keyLatencyRingHead] = ns
-            keyLatencyRingHead = (keyLatencyRingHead &+ 1) % latencyRingCapacity
-        }
-    }
-
-    private func recordMouseLatency(ns: UInt64) {
-        mouseCallbackSamples &+= 1
-        if ns > mouseCallbackMaxNs { mouseCallbackMaxNs = ns }
-        mouseCallbackTotalNs &+= ns
-        if mouseLatencyRing.count < latencyRingCapacity {
-            mouseLatencyRing.append(ns)
-        } else {
-            mouseLatencyRing[mouseLatencyRingHead] = ns
-            mouseLatencyRingHead = (mouseLatencyRingHead &+ 1) % latencyRingCapacity
+            mouseLatency.record(ns)
         }
     }
 
@@ -364,17 +252,13 @@ final class PerfMetrics: ObservableObject {
         memoryNowMB = Self.currentResidentMB()
         // 99th percentile from each rolling window. Sorting 1024 UInt64s is
         // ~10 µs — fine at 1 Hz, even when we now do it three times.
-        eventCallbackP99Ns = Self.p99(of: latencyRing)
-        keyCallbackP99Ns = Self.p99(of: keyLatencyRing)
-        mouseCallbackP99Ns = Self.p99(of: mouseLatencyRing)
+        latency.refreshP99()
+        keyLatency.refreshP99()
+        mouseLatency.refreshP99()
         // Single publish per second — drives all view refreshes that observe
         // PerfMetrics. recordCallback / recordEvent / recordWipe never
         // publish from the hot path themselves.
         tickSeq &+= 1
-    }
-
-    private static func p99(of ring: [UInt64]) -> UInt64 {
-        Self.percentile(of: ring.sorted(), frac: 0.99)
     }
 
     /// Nearest-rank percentile over an already-sorted ascending array.
@@ -385,7 +269,7 @@ final class PerfMetrics: ObservableObject {
     /// return `max` deliberately rather than passing it off as a meaningful
     /// p99/p999. The large-n path (count ≥ threshold) is the plain
     /// nearest-rank index, unchanged.
-    private static func percentile(of sorted: [UInt64], frac: Double) -> UInt64 {
+    fileprivate static func percentile(of sorted: [UInt64], frac: Double) -> UInt64 {
         guard let last = sorted.last else { return 0 }
         let threshold = Int((1.0 / (1.0 - frac)).rounded(.up))
         guard sorted.count >= threshold else { return last }
@@ -410,23 +294,14 @@ final class PerfMetrics: ObservableObject {
     // MARK: - Snapshot lines (consumed by DebugLog.snapshot)
 
     func snapshotLines() -> [String] {
-        let avgUs = Double(eventCallbackAvgNs) / 1000
-        let maxUs = Double(eventCallbackMaxNs) / 1000
-        let p99Us = Double(eventCallbackP99Ns) / 1000
-        let keyAvgUs = Double(keyCallbackAvgNs) / 1000
-        let keyMaxUs = Double(keyCallbackMaxNs) / 1000
-        let keyP99Us = Double(keyCallbackP99Ns) / 1000
-        let mouseAvgUs = Double(mouseCallbackAvgNs) / 1000
-        let mouseMaxUs = Double(mouseCallbackMaxNs) / 1000
-        let mouseP99Us = Double(mouseCallbackP99Ns) / 1000
         return [
             "------ Performance ------",
-            "callback latency:  avg=\(fmt(avgUs))µs  max=\(fmt(maxUs))µs  p99=\(fmt(p99Us))µs  · \(eventCallbackSamples) samples",
+            "callback latency:  \(latencyLine(latency))",
             // Per-type split — useful when the combined number looks healthy
             // but one event class is bottlenecking. Mouse spike during a
             // keyDown burst is the proxy metric for MainActor saturation.
-            "  key latency:     avg=\(fmt(keyAvgUs))µs  max=\(fmt(keyMaxUs))µs  p99=\(fmt(keyP99Us))µs  · \(keyCallbackSamples) samples",
-            "  mouse latency:   avg=\(fmt(mouseAvgUs))µs  max=\(fmt(mouseMaxUs))µs  p99=\(fmt(mouseP99Us))µs  · \(mouseCallbackSamples) samples",
+            "  key latency:     \(latencyLine(keyLatency))",
+            "  mouse latency:   \(latencyLine(mouseLatency))",
             "rates (last 1s):   events=\(eventTapEventsPerSec)/s  mouse=\(mouseEventsPerSec)/s  wipes=\(wipeCallsPerSec)/s  mainHops=\(mainHopsPerSec)/s",
             "allocations:       NSEvent=\(nsEventAllocations)  JSONenc=\(jsonEncodeCount)  JSONdec=\(jsonDecodeCount)  UDwrites=\(userDefaultsWrites)",
             // tapTimeouts is the smoking-gun for the cursor-flicker / typing-lag
@@ -436,6 +311,10 @@ final class PerfMetrics: ObservableObject {
             "tap-health:        tapTimeouts=\(tapTimeoutCount)  wipesTotal=\(wipesTotal)",
             "memory:            start=\(fmt(memoryStartMB))MB  now=\(fmt(memoryNowMB))MB  Δ=\(fmtSigned(memoryDeltaMB))MB",
         ]
+    }
+
+    private func latencyLine(_ t: LatencyTrack) -> String {
+        "avg=\(fmt(Double(t.avgNs) / 1000))µs  max=\(fmt(Double(t.maxNs) / 1000))µs  p99=\(fmt(Double(t.p99Ns) / 1000))µs  · \(t.samples) samples"
     }
 
     private func fmt(_ d: Double) -> String { String(format: "%.1f", d) }
@@ -498,12 +377,8 @@ final class PerfMetrics: ObservableObject {
                           cellsPerAxis: Int,
                           screenCount: Int,
                           wipeMode: String) -> PerfTestSnapshot {
-        // Sort the combined ring once and reuse it for both the histogram
-        // and the combined latencyStats below — latencyStats now takes a
-        // pre-sorted array, so the same sorted copy serves both consumers
-        // instead of sorting the same data twice at snapshot time.
-        let sortedCombined = latencyRing.sorted()
-        let sorted = sortedCombined
+        // Sorted once: the histogram and the combined stats both read it.
+        let sorted = latency.ring.sorted()
         // Bin edges in µs — chosen to expose the regime transitions:
         // sub-100µs = healthy, 100-500µs = busy, 500-1000µs = strained,
         // 1-5ms = budget risk, 5-50ms = the tap WILL get disabled.
@@ -534,27 +409,12 @@ final class PerfMetrics: ObservableObject {
                 wipeMode: wipeMode,
                 totalEventsRequested: totalEventsRequested
             ),
-            latencyUs: Self.latencyStats(
-                sorted: sortedCombined,
-                avgNs: eventCallbackAvgNs,
-                maxNs: eventCallbackMaxNs,
-                samples: eventCallbackSamples
-            ),
-            keyLatencyUs: Self.latencyStats(
-                sorted: keyLatencyRing.sorted(),
-                avgNs: keyCallbackAvgNs,
-                maxNs: keyCallbackMaxNs,
-                samples: keyCallbackSamples
-            ),
-            mouseLatencyUs: Self.latencyStats(
-                sorted: mouseLatencyRing.sorted(),
-                avgNs: mouseCallbackAvgNs,
-                maxNs: mouseCallbackMaxNs,
-                samples: mouseCallbackSamples
-            ),
+            latencyUs: Self.latencyStats(latency, sorted: sorted),
+            keyLatencyUs: Self.latencyStats(keyLatency, sorted: keyLatency.ring.sorted()),
+            mouseLatencyUs: Self.latencyStats(mouseLatency, sorted: mouseLatency.ring.sorted()),
             counters: .init(
-                eventsTotal: eventCallbackSamples,
-                mouseEventsTotal: mouseCallbackSamples,
+                eventsTotal: latency.samples,
+                mouseEventsTotal: mouseLatency.samples,
                 wipesTotal: wipesTotal,
                 tapTimeouts: tapTimeoutCount,
                 nsEventAllocs: nsEventAllocations,
@@ -572,27 +432,69 @@ final class PerfMetrics: ObservableObject {
         )
     }
 
-    /// `sorted` must be the latency ring already sorted ascending — the
-    /// caller sorts once and reuses it (the combined ring also feeds the
-    /// histogram). Percentiles go through `percentile(of:frac:)`, which
-    /// carries the undersample guard: for small n a requested p99/p999
-    /// returns `max` deliberately instead of masquerading as a percentile.
-    private static func latencyStats(sorted: [UInt64],
-                                     avgNs: UInt64,
-                                     maxNs: UInt64,
-                                     samples: Int) -> PerfTestSnapshot.LatencyStats {
+    /// `sorted` is `track.ring` sorted ascending. Percentiles go through
+    /// `percentile(of:frac:)`, which carries the undersample guard: for small
+    /// n a requested p99/p999 returns `max` deliberately instead of
+    /// masquerading as a percentile.
+    private static func latencyStats(_ track: LatencyTrack,
+                                     sorted: [UInt64]) -> PerfTestSnapshot.LatencyStats {
         let percentileUs = { (frac: Double) -> Int in
             Int(Self.percentile(of: sorted, frac: frac) / 1000)
         }
         return .init(
-            avg: Int(avgNs / 1000),
+            avg: Int(track.avgNs / 1000),
             p50: percentileUs(0.50),
             p95: percentileUs(0.95),
             p99: percentileUs(0.99),
             p999: percentileUs(0.999),
-            max: Int(maxNs / 1000),
-            samples: samples
+            max: Int(track.maxNs / 1000),
+            samples: track.samples
         )
     }
     #endif
+}
+
+/// Max, average and p99 over one class of tap callbacks, in ns. The ring holds
+/// the newest `capacity` samples for the percentiles; max, average and the
+/// sample count cover the whole session.
+struct LatencyTrack {
+    private static let capacity = 1024
+
+    private(set) var maxNs: UInt64 = 0
+    private(set) var p99Ns: UInt64 = 0
+    private(set) var samples = 0
+    private(set) var ring: [UInt64] = []
+    private var head = 0
+    /// Cumulative sum, so the average needs no per-event division on the tap
+    /// callback. Not a streaming average: UInt64 differences below the running
+    /// mean would wrap. The sum itself overflows only after days of latency.
+    private var totalNs: UInt64 = 0
+
+    var avgNs: UInt64 { samples > 0 ? totalNs / UInt64(samples) : 0 }
+
+    mutating func record(_ ns: UInt64) {
+        samples &+= 1
+        if ns > maxNs { maxNs = ns }
+        totalNs &+= ns
+        if ring.count < Self.capacity {
+            ring.append(ns)
+        } else {
+            ring[head] = ns
+            head = (head &+ 1) % Self.capacity
+        }
+    }
+
+    /// Sorting 1024 UInt64s is ~10 µs — fine at 1 Hz, not per event.
+    mutating func refreshP99() {
+        p99Ns = PerfMetrics.percentile(of: ring.sorted(), frac: 0.99)
+    }
+
+    mutating func reset() {
+        maxNs = 0
+        p99Ns = 0
+        samples = 0
+        totalNs = 0
+        ring.removeAll(keepingCapacity: true)
+        head = 0
+    }
 }

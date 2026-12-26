@@ -109,17 +109,17 @@ struct DebugInfoPanel: View {
     }
 
     private var latencyLine: String {
-        if perf.eventCallbackSamples == 0 {
+        if perf.latency.samples == 0 {
             // Latency sampling is always on (only the per-event string ring
             // is gated on verbose perf) — zero samples just means no lock
             // session has run yet.
             return "—  (no events sampled yet — start a lock)"
         }
-        let avg = Double(perf.eventCallbackAvgNs) / 1000
-        let max = Double(perf.eventCallbackMaxNs) / 1000
-        let p99 = Double(perf.eventCallbackP99Ns) / 1000
+        let avg = Double(perf.latency.avgNs) / 1000
+        let max = Double(perf.latency.maxNs) / 1000
+        let p99 = Double(perf.latency.p99Ns) / 1000
         return String(format: "avg %.1fµs · max %.1fµs · p99 %.1fµs · n=%d",
-                      avg, max, p99, perf.eventCallbackSamples)
+                      avg, max, p99, perf.latency.samples)
     }
 
     private var memoryLine: String {
