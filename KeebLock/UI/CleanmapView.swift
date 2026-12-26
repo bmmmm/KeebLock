@@ -1,4 +1,3 @@
-import Carbon
 import Combine
 import SwiftUI
 
@@ -9,7 +8,6 @@ import SwiftUI
 struct CleanmapView: View {
     var controller: LockController
     @ObservedObject private var inputSource = InputSourceObserver.shared
-    @Environment(\.dismiss) private var dismiss
 
     enum Scope: String, CaseIterable, Identifiable {
         case session = "Current session"
@@ -32,18 +30,6 @@ struct CleanmapView: View {
     /// Layout-translated labels per keycode. Recomputed when the active TIS
     /// source changes (e.g. user switches German ↔ U.S. via ⌃⌥Space).
     @State private var dynamicLabels: [UInt16: String] = [:]
-
-    /// Modifier/special keycodes whose labels stay as their hard-coded
-    /// glyphs. UCKeyTranslate would either return control chars or yield
-    /// the same letter on every layout, so static is more useful.
-    private static let staticLabelKeycodes: Set<UInt16> = [
-        53,                                                        // esc
-        122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111,    // F1–F12
-        51, 48, 57, 36,                                            // delete tab caps return
-        56, 60,                                                    // shift
-        63, 59, 62, 58, 61, 55, 54, 49,                            // fn ctrl opt cmd space
-        123, 124, 125, 126,                                        // arrows
-    ]
 
     private var rows: [KeyStat] {
         keyCounts
@@ -104,33 +90,8 @@ struct CleanmapView: View {
             footer
         }
         .frame(minWidth: 720, minHeight: 620)
-        .onAppear { rebuildDynamicLabels() }
-        .onChange(of: inputSource.sourceID) { _, _ in rebuildDynamicLabels() }
-    }
-
-    /// Per-tile label: dynamic translation when available, otherwise the
-    /// hard-coded fallback (modifier glyphs, F-keys, special keys).
-    private func resolvedLabel(for key: KeyboardKey) -> String {
-        if let code = key.code, let dyn = dynamicLabels[code] { return dyn }
-        return key.label
-    }
-
-    /// Walk all tile keycodes once, ask UCKeyTranslate for the layout-correct
-    /// label, cache. Cheap (~50 calls) and only fires on view show / layout
-    /// switch — not on each wipe.
-    private func rebuildDynamicLabels() {
-        guard let src = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() else { return }
-        var map: [UInt16: String] = [:]
-        for row in KeyboardLayout.rows {
-            for key in row {
-                guard let code = key.code,
-                      !Self.staticLabelKeycodes.contains(code) else { continue }
-                if let label = KeyboardLayoutLookup.translate(keycode: code, source: src) {
-                    map[code] = label
-                }
-            }
-        }
-        dynamicLabels = map
+        .onAppear { dynamicLabels = KeyboardLayoutLookup.currentLabels() }
+        .onChange(of: inputSource.sourceID) { _, _ in dynamicLabels = KeyboardLayoutLookup.currentLabels() }
     }
 
     // MARK: - Header / Footer
@@ -168,27 +129,15 @@ struct CleanmapView: View {
     }
 
     private var footer: some View {
-        HStack {
-            Button(role: .destructive) {
-                switch scope {
-                case .session: controller.resetSessionCleanmap()
-                case .overall: controller.resetOverallCleanmap()
-                }
-            } label: {
-                Label("Reset \(scope.rawValue.lowercased()) cleanmap", systemImage: "arrow.counterclockwise")
-                    .foregroundStyle(.red)
+        ResetSheetFooter(
+            resetTitle: "Reset \(scope.rawValue.lowercased()) cleanmap",
+            isResetDisabled: rows.isEmpty
+        ) {
+            switch scope {
+            case .session: controller.resetSessionCleanmap()
+            case .overall: controller.resetOverallCleanmap()
             }
-            .buttonStyle(.bordered)
-            .tint(.red)
-            .disabled(rows.isEmpty)
-            Spacer()
-            Button("Done") { dismiss() }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut("w", modifiers: .command)
-                .keyboardShortcut(.cancelAction)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
     }
 
     // MARK: - Keyboard
@@ -202,7 +151,7 @@ struct CleanmapView: View {
                         ForEach(Array(row.enumerated()), id: \.offset) { _, key in
                             KeyTile(
                                 key: key,
-                                resolvedLabel: resolvedLabel(for: key),
+                                resolvedLabel: dynamicLabels.label(for: key),
                                 count: key.code.map { tileCount(for: $0) } ?? 0,
                                 maxCount: maxCount
                             )

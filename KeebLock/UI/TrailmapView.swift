@@ -1,4 +1,3 @@
-import Carbon
 import SwiftUI
 
 // Polyline visualisation of how the user moved across the keyboard
@@ -12,7 +11,6 @@ struct TrailmapView: View {
     var controller: LockController
     @ObservedObject private var settings: AppSettings = .shared
     @ObservedObject private var inputSource = InputSourceObserver.shared
-    @Environment(\.dismiss) private var dismiss
 
     enum ColorMode: String, CaseIterable, Identifiable {
         case hueGradient = "Hue gradient"
@@ -39,21 +37,8 @@ struct TrailmapView: View {
     /// Layout-translated key labels for the keyboard backdrop, so it reads in
     /// the user's actual layout (Y↔Z and umlauts on QWERTZ, etc.) — same as
     /// the Cleanmap. Rebuilt on appear and when the active input source
-    /// changes. Empty until built; `resolvedLabel` falls back to the static
-    /// US label meanwhile.
+    /// changes.
     @State private var dynamicLabels: [UInt16: String] = [:]
-
-    /// Modifier / special keycodes whose labels stay as their hard-coded
-    /// glyphs — UCKeyTranslate would return control chars or the same letter
-    /// on every layout for these, so static is more useful.
-    private static let staticLabelKeycodes: Set<UInt16> = [
-        53,                                                        // esc
-        122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111,    // F1–F12
-        51, 48, 57, 36,                                            // delete tab caps return
-        56, 60,                                                    // shift
-        63, 59, 62, 58, 61, 55, 54, 49,                            // fn ctrl opt cmd space
-        123, 124, 125, 126,                                        // arrows
-    ]
 
     private var trail: [TrailPoint] { controller.sessionTrail }
 
@@ -98,33 +83,8 @@ struct TrailmapView: View {
             footer
         }
         .frame(minWidth: 720, minHeight: 620)
-        .onAppear { rebuildDynamicLabels() }
-        .onChange(of: inputSource.sourceID) { _, _ in rebuildDynamicLabels() }
-    }
-
-    /// Per-key label: layout-translated when available, otherwise the
-    /// hard-coded fallback (modifier glyphs, F-keys, special keys).
-    private func resolvedLabel(for key: KeyboardKey) -> String {
-        if let code = key.code, let dyn = dynamicLabels[code] { return dyn }
-        return key.label
-    }
-
-    /// Walk the layout's keycodes once, ask UCKeyTranslate for the
-    /// layout-correct label, cache. Cheap and only fires on view show /
-    /// layout switch — never per-frame.
-    private func rebuildDynamicLabels() {
-        guard let src = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() else { return }
-        var map: [UInt16: String] = [:]
-        for row in KeyboardLayout.rows {
-            for key in row {
-                guard let code = key.code,
-                      !Self.staticLabelKeycodes.contains(code) else { continue }
-                if let label = KeyboardLayoutLookup.translate(keycode: code, source: src) {
-                    map[code] = label
-                }
-            }
-        }
-        dynamicLabels = map
+        .onAppear { dynamicLabels = KeyboardLayoutLookup.currentLabels() }
+        .onChange(of: inputSource.sourceID) { _, _ in dynamicLabels = KeyboardLayoutLookup.currentLabels() }
     }
 
     // MARK: - Header / Footer
@@ -173,24 +133,9 @@ struct TrailmapView: View {
     }
 
     private var footer: some View {
-        HStack {
-            Button(role: .destructive) {
-                controller.resetSessionTrailmap()
-            } label: {
-                Label("Reset trailmap", systemImage: "arrow.counterclockwise")
-                    .foregroundStyle(.red)
-            }
-            .buttonStyle(.bordered)
-            .tint(.red)
-            .disabled(plottable.isEmpty)
-            Spacer()
-            Button("Done") { dismiss() }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut("w", modifiers: .command)
-                .keyboardShortcut(.cancelAction)
+        ResetSheetFooter(resetTitle: "Reset trailmap", isResetDisabled: plottable.isEmpty) {
+            controller.resetSessionTrailmap()
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
     }
 
     // MARK: - Controls
@@ -298,7 +243,7 @@ struct TrailmapView: View {
             guard entry.key.code != nil else { return }
             let fontSize = min(10, rect.height * 0.4)
             var label = ctx.resolve(
-                Text(resolvedLabel(for: entry.key)).font(.system(size: fontSize, weight: .medium))
+                Text(dynamicLabels.label(for: entry.key)).font(.system(size: fontSize, weight: .medium))
             )
             label.shading = .color(.white.opacity(0.22))
             ctx.draw(label, at: CGPoint(x: rect.midX, y: rect.midY))
