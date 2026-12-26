@@ -17,8 +17,8 @@ enum AboutPanel {
     /// Single teardown path for both the click monitor and the close
     /// observer. Idempotent. Driven by either a click-to-close or the
     /// panel's willCloseNotification, so dismissing the panel by any means
-    /// (⌘W, app deactivation, stoplight button) detaches the monitor —
-    /// previously it leaked until the next left-click anywhere.
+    /// (⌘W, app deactivation, stoplight button) detaches the monitor, which
+    /// would otherwise leak until the next left-click anywhere.
     private static func teardown() {
         if let m = clickMonitor {
             NSEvent.removeMonitor(m)

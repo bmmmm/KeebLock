@@ -8,9 +8,6 @@ extension LockController {
         // NSEventType raw values — verified against AppKit's NSEvent.h:
         //   gesture=29  magnify=30  swipe=31  rotate=18  beginGesture=19
         //   endGesture=20  smartMagnify=32  pressure=34
-        // Earlier code had rotate/beginGesture/endGesture/smartMagnify wrong
-        // (32/33/34/35), which left rotate uncovered, made every smartMagnify
-        // misclassify as rotate, and caused phantom counters.
         let mask: CGEventMask = (1 << CGEventType.keyDown.rawValue)
                               | (1 << CGEventType.keyUp.rawValue)
                               | (1 << CGEventType.flagsChanged.rawValue)
@@ -272,15 +269,10 @@ extension LockController {
             || type == .leftMouseDragged
             || type == .rightMouseDragged
             || type == .otherMouseDragged {
-            // Pass through. We used to return nil here to "freeze" the cursor
-            // for the app underneath, but the live cursor-flicker / brief
-            // wait-cursor flash that appeared after the first mouse move +
-            // typing burst was traced to this swallow: under combined key +
-            // mouse load, the nil returns made WindowServer treat our tap as
-            // unresponsive to mouse events and throttle its cursor refresh,
-            // surfacing as a 1-frame visual stutter. Letting the events
-            // through eliminates the symptom (verified by hypothesis-B
-            // toggle test 2026-05-20).
+            // Pass through. Returning nil to "freeze" the cursor for the app
+            // underneath makes WindowServer treat the tap as unresponsive to
+            // mouse events under combined key + mouse load and throttle its
+            // cursor refresh: cursor flicker and a brief wait-cursor flash.
             //
             // App-level hover effects under the lock window stay frozen
             // anyway because the lock window is the topmost full-screen
@@ -307,7 +299,7 @@ extension LockController {
             // Trackpad/Magic-Mouse scrolls fire ~60 events/sec — debounce so a single
             // gesture maps to ~1 count + one feedback burst, not a machine-gun.
             // 0.4 s is conservative: a quick two-finger flick still registers
-            // as one scroll, but a slow continuous drag no longer machine-guns
+            // as one scroll, but a slow continuous drag doesn't machine-gun
             // the counter every quarter-second.
             let now = CACurrentMediaTime()
             if lastScrollAt == nil || now - lastScrollAt! > 0.4 {

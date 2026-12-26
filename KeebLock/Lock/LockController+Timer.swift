@@ -35,8 +35,8 @@ extension LockController {
     /// transaction for the same frame the system was already going to
     /// render — view body re-evals fit inside the rendering window
     /// instead of carving a separate MainActor preemption out of the
-    /// next event-tap callback (which is what a 1 Hz `Timer.tick()`
-    /// version did, surfacing as 5 ms key-callback p99 outliers).
+    /// next event-tap callback (a 1 Hz `Timer.tick()` does that and shows up
+    /// as 5 ms key-callback p99 outliers).
     func startDisplayLink() {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else {
             DebugLog.log("startDisplayLink: NSScreen.main nil and no screens — HUD tick disabled")

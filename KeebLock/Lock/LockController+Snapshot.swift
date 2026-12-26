@@ -69,10 +69,9 @@ extension LockController {
     /// to at most one per 0.5 s so a settled-in jump can't fire dozens of
     /// redundant ones.
     ///
-    /// Threshold: 500 px. The earlier 300 px tripped on legitimate user
-    /// motion now that mouseMoved is passed through — bursts of motion
+    /// Threshold: 500 px. mouseMoved is passed through, and bursts of motion
     /// arriving in the same callback tick can accumulate a 400+ px delta
-    /// even at normal hand-speeds. 500 px is still well below any
+    /// even at normal hand-speeds, so 300 px trips on legitimate motion. 500 px is still well below any
     /// plausible OS-driven cursor warp (e.g. multi-monitor jump) but
     /// outside the envelope of single-frame mouseMoved batching.
     /// Auto-snapshot is gated on verbosePerfEnabled at the call site, so

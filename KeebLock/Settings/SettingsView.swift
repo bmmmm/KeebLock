@@ -26,8 +26,8 @@ struct SettingsView: View {
     //
     // Settings drives its type the same way the launcher does: explicit point
     // sizes multiplied by `uiScale`, not the `DynamicTypeSize` ladder. macOS
-    // under-amplifies dynamic type, so that ladder left the form reading small
-    // next to the launcher however high it was set. These helpers keep the
+    // under-amplifies dynamic type, so that ladder leaves the form reading small
+    // next to the launcher however high it is set. These helpers keep the
     // call sites terse — the argument is the role's base size at uiScale 1.0,
     // tuned to read as large as the launcher's body text.
     func scaled(_ size: CGFloat, _ weight: Font.Weight = .regular, mono: Bool = false) -> Font {

@@ -5,15 +5,15 @@ struct HUDView: View {
     /// LockController is @Observable; SwiftUI tracks the specific properties
     /// the body reads automatically — no @ObservedObject wrapper needed,
     /// and unrelated mutations (e.g. cleanmap dictionary writes that no view
-    /// in this hierarchy reads) no longer invalidate this view.
+    /// in this hierarchy reads) don't invalidate this view.
     var controller: LockController
     @ObservedObject var renderer: WipeRenderer
     @ObservedObject var settings: AppSettings = .shared
 
     var body: some View {
-        // Spacing trimmed (22 → 16), title & codeword shrunk so the whole
-        // column fits on a 13" MBP (982 pt usable) without clipping the
-        // unlock button below the bottom margin.
+        // Spacing, title and codeword are sized so the whole column fits on a
+        // 13" MBP (982 pt usable) without clipping the unlock button below the
+        // bottom margin.
         //
         // body() here only reads `controller.currentCodeword` (via the
         // CodewordDisplayView parameter), which changes once per session
@@ -120,7 +120,7 @@ struct HUDView: View {
 
 // MARK: - Stats row
 //
-// Lifted out of HUDView so the body() that reads keystrokeCount /
+// Separate from HUDView so the body() that reads keystrokeCount /
 // renderer.stage / wipedFraction / isPaused / remainingSeconds
 // invalidates ONLY this strip — typing no longer re-evaluates the
 // breakdown cards or the knowledge footer just because a counter ticked.
@@ -174,7 +174,7 @@ private struct HUDStat: View {
 // MARK: - Knowledge footer
 //
 // Owns its own cachedEntry/cachedImage @State and the factRotationTick
-// read. Lifted out of HUDView so the rotation tick (every 30 keystrokes)
+// read. Separate from HUDView so the rotation tick (every 30 keystrokes)
 // invalidates only this card, not the whole HUD column.
 private struct HUDKnowledgeFooter: View {
     var controller: LockController
@@ -361,15 +361,12 @@ private struct CodewordDisplayView: View {
 
 // MARK: - Unlock button
 
-/// Compact icon-only unlock button rendered next to the codeword. Replaces
-/// an earlier full-width button with a 1 Hz pulse animation that ran a
-/// `task(id:)`-driven `withAnimation` loop on the MainActor — that loop
-/// + a spring-animated opacity binding fired on every codeword match
-/// update, stacking animation transactions and starving the audio HALC
-/// scheduler under sustained typing.
+/// Compact icon-only unlock button rendered next to the codeword.
 ///
-/// Now: pure binary visibility, single eased opacity transition, no
-/// pulse, no spring, no scale animation, no `task(id:)`.
+/// Keep it to binary visibility with a single eased opacity transition: no
+/// pulse, spring, scale or `task(id:)` loop. Those run on the MainActor, fire
+/// on every codeword match update and starve the audio HALC scheduler under
+/// sustained typing.
 private struct CompactUnlockButton: View {
     var controller: LockController
 

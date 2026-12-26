@@ -41,7 +41,7 @@ final class SoundPlayer {
     // 100 ms throttle. macOS 26+ tightened CoreAudio's HALC scheduler
     // tolerance: 50 ms produced overload warnings, 80 ms still hit
     // them under autorepeat / typing-burst with the engine kept warm
-    // across sessions (no longer rebuilt every stopLock). 100 ms = 10
+    // across sessions (it isn't rebuilt on stopLock). 100 ms = 10
     // plays/s is still tactile and gives HAL enough headroom to stay
     // in its budget under sustained input.
     private let throttleInterval: TimeInterval = 0.10
@@ -70,9 +70,9 @@ final class SoundPlayer {
         let samples = buffer.floatChannelData![0]
         for i in 0..<Int(frameCount) {
             let t = Float(i) / 44100.0
-            // Amplitude 1.0: full PCM headroom. Earlier 0.25 capped peak loudness
-            // at -12 dB regardless of slider position, so users on quiet outputs
-            // (laptop speakers in a noisy room) couldn't get audible feedback.
+            // Amplitude 1.0: full PCM headroom. 0.25 would cap peak loudness at
+            // -12 dB regardless of slider position, too quiet for audible
+            // feedback on laptop speakers in a noisy room.
             // The slider's `playerNode.volume` (0…1) still attenuates from here.
             samples[i] = Float.random(in: -1.0...1.0) * expf(-t * 300.0)
         }

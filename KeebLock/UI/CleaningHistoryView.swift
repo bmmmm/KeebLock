@@ -44,9 +44,8 @@ struct CleaningHistoryView: View {
         let cal = Calendar.current
         return history.sessions.filter { cal.isDateInToday($0.startedAt) }.count
     }
-    // Hoisted out of sessionRow's GeometryReader — used to scale every row's
-    // mini duration bar. Computing it per row (and per geometry pass) was a
-    // full-history scan on each visible row.
+    // Scales every row's mini duration bar. Kept out of sessionRow's
+    // GeometryReader: per row and geometry pass it is a full-history scan.
     private var maxDurationSeconds: Int {
         max(1, history.sessions.map(\.durationSeconds).max() ?? 1)
     }
@@ -316,8 +315,8 @@ struct CleaningHistoryView: View {
             .buttonStyle(.bordered)
             .disabled(history.sessions.isEmpty)
             .help("Delete all recorded sessions")
-            // Irreversible bulk delete — one accidental click on the bare
-            // trash icon used to wipe the entire history with no way back.
+            // Irreversible bulk delete — confirm, so one accidental click on
+            // the bare trash icon can't wipe the entire history.
             .confirmationDialog(
                 "Delete all \(history.sessions.count) recorded sessions?",
                 isPresented: $showClearConfirm,
@@ -428,10 +427,9 @@ struct CleaningHistoryView: View {
 
     // MARK: - Formatting
 
-    // Formatters are expensive to construct; these used to be allocated fresh
-    // inside body-derived row/bar builders (per visible row, per chart bar, on
-    // every history publish). Hoisted to shared instances — they are read-only
-    // after setup and reused across renders.
+    // Formatters are expensive to construct and the row/bar builders run per
+    // visible row and chart bar, so these are shared instances, read-only after
+    // setup.
     private static let timeFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "HH:mm"

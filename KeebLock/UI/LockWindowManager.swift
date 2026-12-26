@@ -15,8 +15,7 @@ import SwiftUI
 // renames or removes a symbol in a future macOS, the resolver returns
 // nil and we fall back to `.canJoinAllSpaces` only (degraded but
 // non-crashing). `@_silgen_name` would have terminated the process at
-// launch via dyld bind failure — exactly the mode this comment used to
-// claim wouldn't happen.
+// launch via dyld bind failure.
 
 private typealias CGSConnectionID = Int32
 

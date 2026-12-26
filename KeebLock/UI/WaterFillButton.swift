@@ -71,8 +71,8 @@ struct WaterFillButton: View {
         // Only mount TimelineView while the wave is actually animating —
         // when the button is idle (fillFraction == 0, not currently filling)
         // the wave path is empty anyway, so a fixed phase produces the same
-        // visual at zero per-frame cost. The launcher button used to tick
-        // 60–120×/sec just to animate a meniscus that never rendered.
+        // visual at zero per-frame cost, where the timeline would tick
+        // 60–120×/sec just to animate a meniscus that never renders.
         if filling || fillFraction > 0 {
             TimelineView(.animation) { tl in
                 buttonContent(phase: tl.date.timeIntervalSinceReferenceDate * 2.6)

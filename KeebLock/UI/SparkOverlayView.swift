@@ -203,11 +203,9 @@ struct SparkOverlayView: View {
     // MARK: - Sparks
 
     private func spawnSparks(in size: CGSize, count: Int) {
-        // Filter dead particles BEFORE adding new ones — was the main source
-        // of lag near codeword completion. Without this, the canvas iterated
-        // hundreds of expired particles on every frame just to `continue` past
-        // them in drawSparks. count*25 hard-cap (=750 for default count=30)
-        // also amplified the cost.
+        // Filter dead particles BEFORE adding new ones. Otherwise the canvas
+        // iterates hundreds of expired particles on every frame just to
+        // `continue` past them in drawSparks — lag near codeword completion.
         let now = CACurrentMediaTime()
         sparks.removeAll { now - $0.born >= SparkParticle.lifetime }
 

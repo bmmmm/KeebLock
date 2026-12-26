@@ -18,10 +18,10 @@ enum AccessibilityPermission {
     // Wipes the TCC entry for this app, re-prompts, and opens System Settings.
     // Useful when the Accessibility toggle is stuck or grayed out.
     //
-    // tccutil is normally <100 ms but used to run synchronously on the main
-    // thread, briefly freezing the UI. Now spawned with a terminationHandler
-    // so the click returns immediately and `completion` runs on MainActor
-    // once the process has exited (or right away if we can't even launch it).
+    // tccutil is spawned with a terminationHandler rather than waited on, which
+    // would freeze the UI: the click returns immediately and `completion` runs
+    // on MainActor once the process has exited (or right away if we can't even
+    // launch it).
     static func resetAndRequest(completion: @escaping @MainActor () -> Void) {
         let finish: @MainActor () -> Void = {
             request()
